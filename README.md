@@ -13,6 +13,12 @@ npm test         # needs Chromium: npx playwright install chromium
 After changing a figure, retake its fallback image: run `npm run dev`, then
 `npm run capture-fallbacks` in another terminal.
 
+## Credits
+
+This course uses [Impeller](https://github.com/flutter/flutter/tree/master/engine/src/flutter/impeller),
+Flutter's renderer, as its case study. Thanks to the Flutter authors for building it in the open. This
+is not an official Flutter project.
+
 ## License
 
 3-clause BSD, the same terms as Flutter. See [LICENSE](LICENSE).
