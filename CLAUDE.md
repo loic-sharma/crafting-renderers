@@ -14,6 +14,7 @@
 
 - `src/renderer/`: the mini Impeller. Every lesson extends this one renderer.
 - `src/gpu/figure.ts`, `src/components/GpuFigure.astro`: starting a live figure, and its fallback image.
+- `src/editor/highlight.ts`: syntax coloring for the code editors.
 - `src/lessons/<number>/`: one lesson's figures. Its text is in `src/pages/lessons/`.
 - `tests/`: compares the renderer with Canvas 2D, and uses the page by mouse, touch and keyboard.
 

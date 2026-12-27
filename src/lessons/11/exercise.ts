@@ -1,3 +1,4 @@
+import { highlight } from '../../editor/highlight';
 import { configureCanvas, fitCanvases, startFigure, type Gpu } from '../../gpu/figure';
 import { fanTriangles } from '../../renderer/path';
 import { Renderer, type FillPipelines } from '../../renderer/renderer';
@@ -108,6 +109,27 @@ function start(gpu: Gpu) {
     return wanted.every((value, i) => Math.abs(value - actual[i]!) <= 2);
   }
 
+  const wrongLines: Record<EditorId, Set<number | undefined>> = {
+    state: new Set(),
+    wgsl: new Set(),
+  };
+
+  /** Redraws everything around an editor's text: its height, colors and line numbers. */
+  function paintEditor(id: EditorId) {
+    const { value } = sources[id];
+    const count = value.split('\n').length;
+    sources[id].rows = count;
+    find(`[data-colors="${id}"]`).replaceChildren(...highlight(value));
+    find(`[data-lines="${id}"]`).replaceChildren(
+      ...Array.from({ length: count }, (_, i) => {
+        const line = document.createElement('span');
+        line.textContent = String(i + 1);
+        if (wrongLines[id].has(i + 1)) line.className = 'wrong';
+        return line;
+      }).flatMap((line) => [line, '\n']),
+    );
+  }
+
   function showProblems(problems: Problem[]) {
     find('[data-errors]').textContent = problems
       .map(({ editor, line, message }) => {
@@ -115,21 +137,11 @@ function start(gpu: Gpu) {
         return `${place}: ${message}`;
       })
       .join('\n');
-    for (const [id, textarea] of Object.entries(sources)) {
+    for (const id of ['state', 'wgsl'] as const) {
       const mine = problems.filter((p) => p.editor === id);
-      const wrong = new Set(mine.map((p) => p.line));
-      textarea.setAttribute('aria-invalid', String(mine.length > 0));
-      const count = textarea.value.split('\n').length;
-      textarea.rows = count;
-      const gutter = find(`[data-lines="${id}"]`);
-      gutter.replaceChildren(
-        ...Array.from({ length: count }, (_, i) => {
-          const line = document.createElement('span');
-          line.textContent = String(i + 1);
-          if (wrong.has(i + 1)) line.className = 'wrong';
-          return line;
-        }).flatMap((line) => [line, '\n']),
-      );
+      wrongLines[id] = new Set(mine.map((p) => p.line));
+      sources[id].setAttribute('aria-invalid', String(mine.length > 0));
+      paintEditor(id);
     }
   }
 
@@ -169,15 +181,23 @@ function start(gpu: Gpu) {
   }
 
   let typing: number | undefined;
-  Object.values(sources).forEach((textarea) =>
+  for (const id of ['state', 'wgsl'] as const) {
+    const textarea = sources[id];
     textarea.addEventListener('input', () => {
+      paintEditor(id); // At once: the textarea's own text is see-through.
       clearTimeout(typing);
       typing = window.setTimeout(run, 250);
-    }),
-  );
+    });
+    textarea.addEventListener('scroll', () => {
+      find<HTMLElement>(`[data-colors="${id}"]`).style.transform =
+        `translate(${-textarea.scrollLeft}px, ${-textarea.scrollTop}px)`;
+    });
+  }
   const restart = () => {
     sources.state.value = STARTER_STATE;
     sources.wgsl.value = solidWgsl;
+    paintEditor('state');
+    paintEditor('wgsl');
     clearTimeout(typing);
     void run();
   };

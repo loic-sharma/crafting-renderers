@@ -23,17 +23,20 @@ const editors = [
             <label for={`editor-${id}`}>{label}</label>
             <div class="editor">
               <pre data-lines={id} aria-hidden="true" />
-              <textarea
-                id={`editor-${id}`}
-                data-source={id}
-                aria-describedby="exercise-errors"
-                rows={source.split('\n').length}
-                spellcheck="false"
-                autocapitalize="off"
-                autocomplete="off"
-                wrap="off"
-                set:text={source}
-              />
+              <div class="code">
+                <pre aria-hidden="true"><code data-colors={id} /></pre>
+                <textarea
+                  id={`editor-${id}`}
+                  data-source={id}
+                  aria-describedby="exercise-errors"
+                  rows={source.split('\n').length}
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  wrap="off"
+                  set:text={source}
+                />
+              </div>
             </div>
           </div>
         ))
@@ -104,7 +107,7 @@ const editors = [
     font: 0.875rem/1.5 var(--mono);
     tab-size: 2;
   }
-  .editor pre {
+  .editor [data-lines] {
     flex: none;
     overflow: hidden;
     min-width: 2.5rem;
@@ -113,18 +116,53 @@ const editors = [
     text-align: right;
     user-select: none;
   }
-  .editor pre :global(.wrong) {
+  .editor [data-lines] :global(.wrong) {
     display: inline-block;
     width: 100%;
     background: var(--error);
     color: var(--page);
     font-weight: 700;
   }
-  .editor textarea {
+  /* The colored copy sits behind the textarea, whose own text is see-through. */
+  .code {
+    position: relative;
     flex: 1;
     min-width: 0;
+  }
+  .code pre {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .code code {
+    display: block;
+    padding: 0;
+    background: none;
+    font: inherit;
+    overflow-wrap: normal;
+  }
+  .editor textarea {
+    position: relative;
+    display: block;
+    width: 100%;
     resize: none;
     outline: 0;
+    color: transparent;
+    caret-color: var(--text);
+  }
+  .editor textarea::selection {
+    background: rgb(41 115 224 / 0.3);
+    color: transparent;
+  }
+  /* High-contrast modes replace text colors, so show only the real text there. */
+  @media (forced-colors: active) {
+    .code pre {
+      display: none;
+    }
+    .editor textarea {
+      color: CanvasText;
+    }
   }
   .results {
     display: grid;

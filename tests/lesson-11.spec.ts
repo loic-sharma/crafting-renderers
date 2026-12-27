@@ -254,6 +254,62 @@ test.describe('page', () => {
     await expect(verdict).toContainText('Solved');
   });
 
+  test('editors color code as it is typed', async ({ page }) => {
+    const exercise = figure(page, 'exercise');
+    const shader = exercise.getByLabel(/Cover shader/);
+    const colors = exercise.locator('[data-colors="wgsl"]');
+    const code = `// if 1
+fn wave(x: f32) -> vec4f { /* let
+  "x" */ let y1 = 0x1Fu + 1.5e-3;
+  return vec4f(sin(x), @a "open
+}
+/* unfinished <b>`;
+    await shader.fill(code);
+    const read = () =>
+      colors.evaluate((el) => ({
+        text: el.textContent,
+        tokens: [...el.children].map((t) => `${t.className.slice(6)} ${t.textContent}`),
+      }));
+    expect(await read()).toEqual({
+      text: code,
+      tokens: [
+        'comment // if 1',
+        'keyword fn',
+        'function wave',
+        'type f32',
+        'type vec4f',
+        'comment /* let\n  "x" */',
+        'keyword let',
+        'number 0x1Fu',
+        'number 1.5e-3',
+        'keyword return',
+        'type vec4f',
+        'function sin',
+        'attribute @a',
+        'string "open',
+        'comment /* unfinished <b>',
+      ],
+    });
+
+    // The colored copy must stay exactly under the real text, also when scrolled.
+    await shader.fill('a'.repeat(300));
+    await shader.press('End');
+    await shader.pressSequentially('bc');
+    await expect
+      .poll(() =>
+        colors.evaluate((el) => {
+          const editor = document.querySelector<HTMLElement>('[data-source="wgsl"]')!;
+          const shift = editor.getBoundingClientRect().left - el.getBoundingClientRect().left;
+          return editor.scrollLeft > 0 && Math.abs(shift - editor.scrollLeft) < 1;
+        }),
+      )
+      .toBe(true);
+    expect((await read()).text).toBe('a'.repeat(300) + 'bc');
+    await exercise.getByRole('button', { name: 'Start over' }).click();
+    await expect(colors).toContainText('fn fragmentMain');
+    await expect(exercise.locator('[data-errors]')).toBeEmpty();
+  });
+
   test('shader edits run live', async ({ page }) => {
     const exercise = figure(page, 'exercise');
     const shader = exercise.getByLabel(/Cover shader/);
