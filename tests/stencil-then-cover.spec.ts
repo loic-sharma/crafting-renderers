@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const LESSON = 'lessons/11-stencil-then-cover/';
+const LESSON = 'lessons/stencil-then-cover/';
 const SOLUTION = `
   stencilFront: { compare: "always", passOp: "increment-wrap" },
   stencilBack: { compare: "always", passOp: "decrement-wrap" },
@@ -31,7 +31,7 @@ test.describe('renderer against Canvas 2D', () => {
       const { Renderer } = await load('src/renderer/renderer.ts');
       const { fanTriangles, toSvgPath } = await load('src/renderer/path.ts');
       const { FILL_STATES } = await load('src/renderer/stencil-state.ts');
-      const shapes = await load('src/lessons/11/shapes.ts');
+      const shapes = await load('src/lessons/stencil-then-cover/shapes.ts');
 
       const adapter = await navigator.gpu.requestAdapter();
       const device = await adapter!.requestDevice();
@@ -437,4 +437,9 @@ test('links work with and without a trailing slash', async ({ page, baseURL }) =
     await expect(page).toHaveURL(home);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('UI engineers');
   }
+});
+
+test('the first published address still works', async ({ page, baseURL }) => {
+  await page.goto('lessons/11-stencil-then-cover/');
+  await expect(page).toHaveURL(new URL(LESSON, baseURL).href);
 });

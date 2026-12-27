@@ -52,7 +52,7 @@ function rectTriangles({ left, top, right, bottom }: Bounds): Triangle[] {
   ];
 }
 
-/** The course's mini Impeller, as it stands in lesson 11. */
+/** The course's mini Impeller, as it stands in lesson 12. */
 export class Renderer {
   readonly #device: GPUDevice;
   readonly #format: GPUTextureFormat;
@@ -161,7 +161,7 @@ export class Renderer {
     this.#submit(target, size, calls, stencilView);
   }
 
-  /** Lesson 10's fill: paints every triangle directly. Only right for convex shapes. */
+  /** Lesson 11's fill: paints every triangle directly. Only right for convex shapes. */
   renderDirect(target: GPUTexture, size: number, fills: { triangles: Triangle[]; color: Color }[]) {
     this.#submit(
       target,

@@ -1,5 +1,5 @@
 /**
- * The address of a page on this site, such as `lessons/11-stencil-then-cover/`.
+ * The address of a page on this site, such as `lessons/stencil-then-cover/`.
  *
  * Relative links would break when a page is opened without its trailing slash.
  */
