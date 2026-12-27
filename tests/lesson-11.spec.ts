@@ -422,3 +422,19 @@ test('images appear without WebGPU or a GPU', async ({ page }) => {
     }
   }
 });
+
+test('links work with and without a trailing slash', async ({ page, baseURL }) => {
+  const home = baseURL!;
+  const lesson = new URL(LESSON, home).href;
+  for (const trim of [false, true]) {
+    const open = (url: string) => page.goto(trim ? url.replace(/\/$/, '') : url);
+    await open(home);
+    await page.getByRole('link', { name: /Stencil-then-cover/ }).click();
+    await expect(page).toHaveURL(lesson);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Stencil-then-cover');
+    await open(lesson);
+    await page.getByRole('link', { name: 'All lessons' }).click();
+    await expect(page).toHaveURL(home);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('UI engineers');
+  }
+});
