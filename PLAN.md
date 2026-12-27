@@ -17,6 +17,7 @@ approval. No other lesson has been started.
 | Interactivity | Live WGSL editing in the page                                                                               |
 | Math          | Assume rusty. Teach each piece when a lesson first needs it.                                                |
 | Length        | 27 lessons of about 45–60 minutes each                                                                      |
+| License       | 3-clause BSD, the same terms as Flutter                                                                    |
 | Location      | This repository, separate from Flutter                                                                      |
 
 Every lesson:
@@ -126,4 +127,4 @@ Linux and Android.
 - WebGPU facts and browser support came from search summaries and general knowledge. Recheck them
   before publishing.
 - No Impeller code was run. The findings come from reading source.
-- Hosting, the course's public name and its license are undecided. Ask the course owner when they matter.
+- Hosting and the course's public name are undecided. Ask the course owner when they matter.

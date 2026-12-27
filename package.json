@@ -1,6 +1,7 @@
 {
   "name": "crafting-renderers",
   "private": true,
+  "license": "BSD-3-Clause",
   "type": "module",
   "scripts": {
     "dev": "astro dev",

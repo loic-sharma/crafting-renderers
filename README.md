@@ -12,3 +12,7 @@ npm test         # needs Chromium: npx playwright install chromium
 
 After changing a figure, retake its fallback image: run `npm run dev`, then
 `npm run capture-fallbacks` in another terminal.
+
+## License
+
+3-clause BSD, the same terms as Flutter. See [LICENSE](LICENSE).
