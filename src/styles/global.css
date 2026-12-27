@@ -11,6 +11,14 @@
   --focus: light-dark(#2973e0, #90c2ff);
   --error: light-dark(#b3261e, #ff9a8f);
 
+  --token-comment: var(--muted);
+  --token-string: light-dark(#0b5f3f, #8fdcb4);
+  --token-number: light-dark(#0b55a5, #90c2ff);
+  --token-attribute: light-dark(#0b55a5, #90c2ff);
+  --token-keyword: light-dark(#a01f5c, #ff9ac1);
+  --token-type: light-dark(#7d4500, #f0bd7a);
+  --token-function: light-dark(#5a35b5, #bda6ff);
+
   /* Drawings sit on the same white paper in both themes, so their colors read the same. */
   --paper: #ffffff;
   --ink: #1b1f26;
@@ -145,6 +153,30 @@ button:disabled {
 .segmented input:focus-visible + span {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* Colors for editor/highlight.ts. Color only: a bold or italic letter could be a
+   different width, and the text must line up with the textarea above it. */
+.token-comment {
+  color: var(--token-comment);
+}
+.token-string {
+  color: var(--token-string);
+}
+.token-number {
+  color: var(--token-number);
+}
+.token-attribute {
+  color: var(--token-attribute);
+}
+.token-keyword {
+  color: var(--token-keyword);
+}
+.token-type {
+  color: var(--token-type);
+}
+.token-function {
+  color: var(--token-function);
 }
 
 /* Interactive figures */

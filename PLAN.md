@@ -3,8 +3,8 @@
 A public, interactive course that teaches GPU graphics for UI renderers, using WebGPU only and
 Flutter's Impeller as the case study.
 
-**Status:** lesson 11 is built as a prototype of the format, and is waiting for the course owner's
-approval. No other lesson has been started.
+**Status:** lesson 11 is built, and the course owner has approved its format. The other lessons should
+follow it. None of them has been started.
 
 ## Approved decisions
 
@@ -17,7 +17,12 @@ approval. No other lesson has been started.
 | Interactivity | Live WGSL editing in the page                                                                               |
 | Math          | Assume rusty. Teach each piece when a lesson first needs it.                                                |
 | Length        | 27 lessons of about 45–60 minutes each                                                                      |
+| Hosting       | GitHub Pages, published from `main`                                                                         |
+| License       | 3-clause BSD, the same terms as Flutter                                                                    |
 | Location      | This repository, separate from Flutter                                                                      |
+
+Every lesson goes in this order: the flaw, the idea in plain words, a demo, the details, an exercise, then
+Impeller. An exercise can lead with pipeline settings when that is what the lesson teaches.
 
 Every lesson:
 
@@ -33,8 +38,9 @@ Every lesson:
 - [x] Demo and exercise work with mouse, touch and keyboard
 - [x] The fallback appears when WebGPU is missing
 - [x] The page is checked in a real browser with WebGPU, or the gap is reported. Checked in headless
-      Chromium with a software GPU. **Not yet checked** on a real GPU, or in Safari or Firefox.
-- [ ] The course owner approves the lesson format
+      Chromium with a software GPU. The course owner also ran it
+      locally. **Not yet confirmed** in Safari or Firefox.
+- [x] The course owner approves the lesson format
 
 ## Curriculum
 
@@ -126,4 +132,4 @@ Linux and Android.
 - WebGPU facts and browser support came from search summaries and general knowledge. Recheck them
   before publishing.
 - No Impeller code was run. The findings come from reading source.
-- Hosting, the course's public name and its license are undecided. Ask the course owner when they matter.
+- The course's public name is undecided. Ask the course owner when it matters.

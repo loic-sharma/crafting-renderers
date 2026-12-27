@@ -1,13 +1,14 @@
 // Retakes the images shown when WebGPU isn't available, from the live figures.
 // Run `npm run dev` first, then `npm run capture-fallbacks`.
 import { chromium } from '@playwright/test';
+import astroConfig from '../astro.config.mjs';
 import { SOFTWARE_WEBGPU_FLAGS } from './browser-flags.mjs';
 
 const OUTPUT = 'src/lessons/11';
 const browser = await chromium.launch({ args: SOFTWARE_WEBGPU_FLAGS });
 const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 1000, height: 900 } });
 page.setDefaultTimeout(8000);
-await page.goto('http://localhost:4321/lessons/11-stencil-then-cover/');
+await page.goto(`http://localhost:4321${astroConfig.base}/lessons/11-stencil-then-cover/`);
 await page.waitForSelector('[data-figure="exercise"][data-state="ready"]');
 
 /** Takes a picture of each stage, then lays them out in a grid with labels. */
@@ -40,20 +41,30 @@ await capture('flaw', 2, [
   { stage: '[data-figure="flaw"] .stage >> nth=1' },
 ]);
 
-await figure('demo').getByRole('radio', { name: 'Loop' }).click();
-const slider = figure('demo').getByRole('slider');
-const last = Number(await slider.getAttribute('max'));
-const stencil = '[data-figure="demo"] .stage >> nth=0';
-const goTo = (step) => () => slider.fill(String(step));
-await capture('demo', 2, [
-  { label: '1. Partway through the fan', prepare: goTo(Math.round(last * 0.3)), stage: stencil },
-  { label: '2. Later: triangles add and subtract', prepare: goTo(Math.round(last * 0.7)), stage: stencil },
-  { label: '3. Fan finished: the winding numbers', prepare: goTo(last - 1), stage: stencil },
-  {
-    label: '4. Cover draw: paint where it isn’t 0',
-    prepare: goTo(last),
-    stage: '[data-figure="demo"] .stage >> nth=1',
-  },
+const goTo = (name, step) => () => figure(name).getByRole('slider').fill(String(step));
+const stepCount = async (name) => Number(await figure(name).getByRole('slider').getAttribute('max'));
+const stencilOf = (name) => `[data-figure="${name}"] .stage >> nth=0`;
+const colorOf = (name) => `[data-figure="${name}"] .stage >> nth=1`;
+
+const starSteps = await stepCount('star');
+await capture('star', 2, [
+  { label: '1. The first triangle subtracts 1', prepare: goTo('star', 1), stage: stencilOf('star') },
+  { label: '2. The next ones add 1, and the spill cancels', prepare: goTo('star', 3), stage: stencilOf('star') },
+  { label: '3. Fan finished: only the star isn’t 0', prepare: goTo('star', starSteps - 1), stage: stencilOf('star') },
+  { label: '4. Paint where it isn’t 0', prepare: goTo('star', starSteps), stage: colorOf('star') },
+]);
+
+await figure('rules').getByRole('radio', { name: 'Loop' }).click();
+const loopSteps = await stepCount('rules');
+const chooseRule = (rule, step) => async () => {
+  await figure('rules').getByRole('radio', { name: rule }).click();
+  await goTo('rules', step)();
+};
+await capture('rules', 2, [
+  { label: 'Nonzero: the counts', prepare: chooseRule('Nonzero', loopSteps - 1), stage: stencilOf('rules') },
+  { label: 'Nonzero: painted', prepare: chooseRule('Nonzero', loopSteps), stage: colorOf('rules') },
+  { label: 'Even-odd: the counts', prepare: chooseRule('Even-odd', loopSteps - 1), stage: stencilOf('rules') },
+  { label: 'Even-odd: painted', prepare: chooseRule('Even-odd', loopSteps), stage: colorOf('rules') },
 ]);
 
 await capture('exercise', 2, [

@@ -1,5 +1,6 @@
 ---
 import Page from '../layouts/Page.astro';
+import { link } from '../link';
 ---
 
 <Page
@@ -13,6 +14,6 @@ import Page from '../layouts/Page.astro';
   </p>
   <p>One lesson is ready to try, as a prototype of the format:</p>
   <ul>
-    <li><a href="./lessons/11-stencil-then-cover/">11. Stencil-then-cover</a></li>
+    <li><a href={link('lessons/11-stencil-then-cover/')}>11. Stencil-then-cover</a></li>
   </ul>
 </Page>

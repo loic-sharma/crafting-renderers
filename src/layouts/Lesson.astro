@@ -1,5 +1,6 @@
 ---
 import type { MarkdownLayoutProps } from 'astro';
+import { link } from '../link';
 import Page from './Page.astro';
 
 type Props = MarkdownLayoutProps<{ number: number; title: string; description: string }>;
@@ -7,7 +8,7 @@ const { number, title, description } = Astro.props.frontmatter;
 ---
 
 <Page title={`${number}. ${title}`} description={description}>
-  <a href="../../">All lessons</a>
+  <a href={link()}>All lessons</a>
   <h1>{number}. {title}</h1>
   <slot />
 </Page>

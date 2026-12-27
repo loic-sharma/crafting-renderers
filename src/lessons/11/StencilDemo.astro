@@ -1,13 +1,20 @@
 ---
 import GpuFigure from '../../components/GpuFigure.astro';
-import fallback from './fallback-demo.png';
-import { SIZE } from './shapes';
+import type { ImageMetadata } from 'astro';
+import { SIZE, type ShapeName } from './shapes';
 
-const shapes = [
-  ['star', 'Star'],
-  ['donut', 'Donut'],
-  ['loop', 'Loop'],
-];
+interface Props {
+  name: string;
+  /** The first one shows at the start. The switch only appears if there are more. */
+  shapes: ShapeName[];
+  /** Whether to offer a choice of fill rule. Otherwise it is nonzero. */
+  fillRules?: boolean;
+  fallback: ImageMetadata;
+  alt: string;
+}
+const { name, shapes, fillRules = false, fallback, alt } = Astro.props;
+
+const labels: Record<ShapeName, string> = { star: 'Star', donut: 'Donut', loop: 'Loop' };
 const rules = [
   ['nonzero', 'Nonzero'],
   ['evenodd', 'Even-odd'],
@@ -23,83 +30,85 @@ const legend = [
 ];
 ---
 
-<GpuFigure
-  name="demo"
-  fallback={fallback}
-  alt="Four stages of filling the loop. The stencil starts empty; fan triangles add and subtract, with some landing outside the shape; when the fan is finished only the shape is nonzero; the cover draw then paints the shape and clears the stencil."
->
-  <div class="bar">
-    <fieldset class="segmented">
-      <legend>Shape</legend>
+<div data-stencil-demo data-shape={shapes[0]}>
+  <GpuFigure {name} {fallback} {alt}>
+    <div class="bar">
       {
-        shapes.map(([value, label], i) => (
-          <label>
-            <input type="radio" name="demo-shape" value={value} checked={i === 0} />
-            <span>{label}</span>
-          </label>
-        ))
+        shapes.length > 1 && (
+          <fieldset class="segmented">
+            <legend>Shape</legend>
+            {shapes.map((value, i) => (
+              <label>
+                <input type="radio" name={`${name}-shape`} data-shape-choice value={value} checked={i === 0} />
+                <span>{labels[value]}</span>
+              </label>
+            ))}
+          </fieldset>
+        )
       }
-    </fieldset>
-    <fieldset class="segmented">
-      <legend>Fill rule</legend>
       {
-        rules.map(([value, label], i) => (
-          <label>
-            <input type="radio" name="demo-rule" value={value} checked={i === 0} />
-            <span>{label}</span>
-          </label>
-        ))
+        fillRules && (
+          <fieldset class="segmented">
+            <legend>Fill rule</legend>
+            {rules.map(([value, label], i) => (
+              <label>
+                <input type="radio" name={`${name}-rule`} data-rule-choice value={value} checked={i === 0} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </fieldset>
+        )
       }
-    </fieldset>
-    <button type="button" data-flip hidden>Reverse inner ring</button>
-    <button type="button" data-reset>Reset points</button>
-  </div>
-
-  <div class="pair">
-    <div>
-      <h3>Stencil buffer</h3>
-      <div class="stage">
-        <canvas data-stencil aria-hidden="true"></canvas>
-        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
-          <path data-outline class="outline"></path>
-          <path data-triangle class="triangle"></path>
-          <g data-cross class="cross"><circle r="9"></circle><path d="M-14 0H14M0 -14V14"></path></g>
-        </svg>
-      </div>
-      <p class="legend">
-        {
-          legend.map(([key, label]) => (
-            <span>
-              <i style={`background: var(--stencil-${key})`} />
-              {label}
-            </span>
-          ))
-        }
-      </p>
+      <button type="button" data-flip hidden>Reverse inner ring</button>
+      <button type="button" data-reset>Reset points</button>
     </div>
-    <div>
-      <h3>Color on screen</h3>
-      <div class="stage" data-editor>
-        <canvas data-color aria-hidden="true"></canvas>
-        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
-          <path data-outline class="outline"></path>
-        </svg>
-      </div>
-      <p class="hint" id="demo-hint">
-        Drag a dot, or focus it and press the arrow keys. Hold Shift for bigger steps.
-      </p>
-    </div>
-  </div>
 
-  <div class="stepper">
-    <button type="button" data-previous>Back</button>
-    <input type="range" min="0" value="0" step="1" data-step aria-label="Step" />
-    <button type="button" data-next>Next</button>
-    <button type="button" data-play>Play</button>
-  </div>
-  <p class="status" data-status aria-live="polite"></p>
-  <p class="status" data-probe></p>
-</GpuFigure>
+    <div class="pair">
+      <div>
+        <h3>Stencil buffer</h3>
+        <div class="stage">
+          <canvas data-stencil aria-hidden="true"></canvas>
+          <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
+            <path data-outline class="outline"></path>
+            <path data-triangle class="triangle"></path>
+            <g data-cross class="cross"><circle r="9"></circle><path d="M-14 0H14M0 -14V14"></path></g>
+          </svg>
+        </div>
+        <p class="legend">
+          {
+            legend.map(([key, label]) => (
+              <span>
+                <i style={`background: var(--stencil-${key})`} />
+                {label}
+              </span>
+            ))
+          }
+        </p>
+      </div>
+      <div>
+        <h3>Color on screen</h3>
+        <div class="stage" data-editor>
+          <canvas data-color aria-hidden="true"></canvas>
+          <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
+            <path data-outline class="outline"></path>
+          </svg>
+        </div>
+        <p class="hint" id={`${name}-hint`} data-hint>
+          Drag a dot, or focus it and press the arrow keys. Hold Shift for bigger steps.
+        </p>
+      </div>
+    </div>
+
+    <div class="stepper">
+      <button type="button" data-previous>Back</button>
+      <input type="range" min="0" value="0" step="1" data-step aria-label="Step" />
+      <button type="button" data-next>Next</button>
+      <button type="button" data-play>Play</button>
+    </div>
+    <p class="status" data-status aria-live="polite"></p>
+    <p class="status" data-probe></p>
+  </GpuFigure>
+</div>
 
 <script>
   import './stencil-demo';

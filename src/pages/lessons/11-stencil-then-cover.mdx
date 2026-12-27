@@ -5,8 +5,11 @@ title: Stencil-then-cover
 description: Fill any path, including concave and self-crossing ones, by counting in the stencil buffer.
 ---
 
+import fallbackRules from '../../lessons/11/fallback-rules.png';
+import fallbackStar from '../../lessons/11/fallback-star.png';
 import Exercise from '../../lessons/11/Exercise.astro';
 import FanFlaw from '../../lessons/11/FanFlaw.astro';
+import SharedSpoke from '../../lessons/11/SharedSpoke.astro';
 import StencilDemo from '../../lessons/11/StencilDemo.astro';
 
 In Flutter you can hand `canvas.drawPath` any outline at all: a star, a letter, a scribble that
@@ -16,7 +19,7 @@ convex shapes and fails for everything else:
 <FanFlaw />
 
 This lesson fixes it without finding better triangles. We draw the same wrong triangles, but use
-them to count instead of paint.
+them to count before we paint.
 
 <details>
 <summary>Background from lessons 1–10</summary>
@@ -40,42 +43,90 @@ Those lessons aren’t written yet. This is what you need from them:
 
 </details>
 
+## The idea: count, then paint
+
+The fan paints too much, but its mistakes follow a pattern. Some triangles run counter-clockwise and
+others clockwise, and wherever the fan spills outside the shape, the two kinds overlap equally.
+
+So we don’t paint yet. We give every pixel a hidden counter, starting at 0:
+
+1. **Count.** Go through the fan’s triangles. Each counter-clockwise one adds 1 to every pixel it
+   covers, and each clockwise one subtracts 1. Outside the shape, the counts cancel back to 0.
+2. **Paint.** Draw one rectangle over the whole shape, but only color the pixels whose counter
+   isn’t 0. Then set those counters back to 0, ready for the next shape.
+
+GPUs have a place for these counters, called the **stencil buffer**. The first step fills in the
+stencil and the second covers the shape, so this is called **stencil-then-cover**.
+
+Press **Play**, or step through one triangle at a time. The crosshair is on a pixel where the fan
+spills, and the last line shows its count.
+
+<StencilDemo
+  name="star"
+  shapes={['star']}
+  fallback={fallbackStar}
+  alt="Four stages of filling a star. The first triangle is clockwise and lies outside the star, so its pixels count −1. The next triangles are counter-clockwise and bring them back to 0. When the fan is finished only the star is nonzero. Then the star is painted."
+/>
+
+Now drag one of the star’s outer points across to the other side. The fill follows the outline, however
+tangled it gets.
+
 ## What counts as inside?
 
-For a circle it’s obvious. For an outline that crosses itself, it’s a choice, and Flutter lets you
-make it with `Path.fillType`.
+We painted every pixel that wasn’t 0, and it matched the star. But once an outline crosses itself, it
+isn’t obvious which parts are inside. It’s a choice, and Flutter lets you make it with
+`Path.fillType`.
 
-Stand on a pixel and watch a pen trace the outline. Each full counter-clockwise turn it makes around
-you counts +1, and each clockwise turn counts −1. The total is the pixel’s **winding number**.
+Both options start from the same number. Stand on a pixel and watch a pen trace the outline. Each full
+counter-clockwise turn it makes around you counts +1, and each clockwise turn counts −1. The total is
+the pixel’s **winding number**.
 
 - **Nonzero** (`PathFillType.nonZero`, the default) fills pixels whose winding number isn’t 0.
 - **Even-odd** (`PathFillType.evenOdd`) fills pixels whose winding number is odd.
 
-A donut works under nonzero because its two rings run in opposite directions, so in the hole they add
-up to +1 − 1 = 0. If they run the same way, the hole counts 2 and gets filled.
+The winding number is exactly what our counters end up holding; the next section shows why. So the star
+used nonzero. For even-odd we only need to know whether the count is odd, so each triangle flips the
+counter between 0 and 1 instead.
 
-So if we knew every pixel’s winding number, we could fill any path. The fan can work it out for us.
+<StencilDemo
+  name="rules"
+  shapes={['donut', 'loop']}
+  fillRules
+  fallback={fallbackRules}
+  alt="A loop that crosses itself, under both fill rules. Under nonzero the counts are +1, +2 and −1, and all of them are painted. Under even-odd the area that counted +2 is 0, so it stays empty."
+/>
 
-## A fan adds up to the winding number
+- The **donut** has a hole because its two rings run in opposite directions, so there the counts add up to
+  +1 − 1 = 0. Press **Reverse inner ring**: now the hole counts +2, and nonzero fills it. Even-odd
+  doesn’t.
+- On the **loop**, press **Back** once to see the finished count. The right side is −1, because the
+  curve runs clockwise there, and nonzero still fills it. Find the areas that are +2, then switch to
+  even-odd.
 
-Each triangle in the fan has a direction too. Follow its corners in order: if they go
-counter-clockwise on screen, WebGPU calls it a **front face**, otherwise a **back face**. The GPU works
-this out for every triangle, for free.
+## Why the fan adds up to the winding number
 
-Now add 1 to every pixel under a front face, and subtract 1 under a back face. Where the outline
-doubles back, the fan does too, with triangles facing the other way. The parts that stick out of the
-shape are covered once in each direction, and cancel to 0.
+Think of the lines from the fan’s shared corner to the other points as spokes. Each triangle is then a
+tiny outline of its own: out along one spoke, across one edge of the path, and back along the next
+spoke. Here is the fan for a path with four points. The dot marks the shared corner:
 
-This always works because each triangle is itself a tiny outline: out along one spoke, across one edge
-of the path, and back along the next spoke. Neighboring triangles walk their shared spoke in opposite
-directions, so the spokes cancel. Only the path’s own edges are left, and so the total is the path’s
-own winding number.
+<SharedSpoke />
+
+Triangle 1 comes back along the orange spoke, and triangle 2 goes out along it. Seen from any pixel, a pen
+moving one way and then the other turns by equal and opposite amounts, so the spoke adds nothing to
+the total.
+
+A longer path has more spokes, and each one between two triangles cancels in the same way. The first and
+last spokes have a triangle on one side only, but those are edges of the path itself. So only the path’s
+edges are left, and the total is the path’s own winding number.
 
 ## The stencil buffer
 
-We need somewhere to keep that count. The **stencil buffer** is an attachment that sits beside the
-color image and holds one small whole number, 0 to 255, for each pixel (with MSAA, for each
-sample). It never appears on screen.
+Now for how the GPU does it. The stencil buffer is an attachment that sits beside the color image. It
+holds one small whole number, 0 to 255, for each pixel (with MSAA, for each sample), and never appears
+on screen.
+
+The GPU also knows which way each triangle runs. If its corners go counter-clockwise on screen, WebGPU
+calls it a **front face**, otherwise a **back face**.
 
 For every pixel a triangle covers, the GPU can do two things with it:
 
@@ -85,31 +136,18 @@ For every pixel a triangle covers, the GPU can do two things with it:
    choose one update for when the test passes and another for when it fails, and front and back faces
    can have different ones.
 
-That is enough for **stencil-then-cover**:
+That is enough for the whole algorithm:
 
 1. **Clear** the stencil to 0.
 2. **Stencil.** Draw the fan of every contour with color turned off. Front faces add 1 and back faces
    subtract 1.
-3. **Cover.** Draw one rectangle around the whole path. Paint only where the stencil isn’t 0, and set
-   it back to 0 in the same draw.
-
-Press **Play**, or step through one triangle at a time. The crosshair shows the sum for one pixel;
-you can move it.
-
-<StencilDemo />
-
-Some things to try:
-
-- On the **star**, drag an outer point across to the other side. The fill stays right however tangled
-  it gets.
-- On the **donut**, press **Reverse inner ring** and compare the two fill rules.
-- On the **loop**, step until the fan is finished. The right side is −1 because the curve runs
-  clockwise there, and nonzero still fills it. Then find the areas that are +2, and switch to even-odd.
+3. **Cover.** Draw the rectangle. Paint only where the stencil isn’t 0, and replace it with 0 in the same
+   draw.
 
 <details>
 <summary>How can the stencil show −1 if it only holds 0 to 255?</summary>
 
-Subtracting 1 from 0 wraps around to 255, like an unsigned byte. The demo labels it −1 because adding
+Subtracting 1 from 0 wraps around to 255, like an unsigned byte. The demos label it −1 because adding
 1 brings it back to 0, which is all that matters here. It does mean that a path that winds around a
 pixel exactly 256 times comes out as 0 and leaves a hole. Real drawings don’t do that.
 
@@ -142,6 +180,11 @@ each fan out as separate triangles.
 
 This draws two translucent paths: a purple five-pointed star, then a green loop. Four settings are
 wrong, so you get two rectangles. Fix the line under each `TODO`.
+
+You can edit the cover draw’s shader too. Its color is **premultiplied**: red, green and blue are
+already multiplied by the opacity, called _alpha_. White at half opacity is (0.5, 0.5, 0.5, 0.5), where a
+Flutter `Color` would keep red, green and blue at 1. That makes blending simpler: the result is this
+color, plus whatever was behind it times (1 − alpha).
 
 <Exercise />
 
@@ -188,7 +231,7 @@ failOp: "decrement-wrap",
 ```
 
 For stripes, replace the last line of the shader’s function. `pixel.xy` is the position in screen
-pixels, and multiplying all four channels fades a premultiplied color:
+pixels. Because the color is premultiplied, fading it means multiplying all four numbers, not only alpha:
 
 ```wgsl
 let stripe = step(0.5, fract((pixel.x + pixel.y) / 24.0));

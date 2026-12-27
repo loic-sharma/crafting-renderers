@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const LESSON = '/lessons/11-stencil-then-cover/';
+const LESSON = 'lessons/11-stencil-then-cover/';
 const SOLUTION = `
   stencilFront: { compare: "always", passOp: "increment-wrap" },
   stencilBack: { compare: "always", passOp: "decrement-wrap" },
@@ -27,11 +27,11 @@ test.describe('renderer against Canvas 2D', () => {
     options: { scene: string[]; rule: 'nonzero' | 'evenodd'; jitter?: number; leak?: boolean },
   ) {
     return page.evaluate(async ({ scene, rule, jitter = 0, leak = false }) => {
-      const load = (path: string) => import(/* @vite-ignore */ path);
-      const { Renderer } = await load('/src/renderer/renderer.ts');
-      const { fanTriangles, toSvgPath } = await load('/src/renderer/path.ts');
-      const { FILL_STATES } = await load('/src/renderer/stencil-state.ts');
-      const shapes = await load('/src/lessons/11/shapes.ts');
+      const load = (path: string) => import(/* @vite-ignore */ new URL(path, location.href).href);
+      const { Renderer } = await load('src/renderer/renderer.ts');
+      const { fanTriangles, toSvgPath } = await load('src/renderer/path.ts');
+      const { FILL_STATES } = await load('src/renderer/stencil-state.ts');
+      const shapes = await load('src/lessons/11/shapes.ts');
 
       const adapter = await navigator.gpu.requestAdapter();
       const device = await adapter!.requestDevice();
@@ -113,7 +113,7 @@ test.describe('renderer against Canvas 2D', () => {
     }, options);
   }
 
-  test.beforeEach(({ page }) => page.goto('/'));
+  test.beforeEach(({ page }) => page.goto('./'));
 
   for (const rule of ['nonzero', 'evenodd'] as const) {
     test(`every shape, ${rule}`, async ({ page }) => {
@@ -150,7 +150,7 @@ test.describe('page', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => ['error', 'warning'].includes(m.type()) && errors.push(m.text()));
     await page.goto(LESSON);
-    for (const name of ['flaw', 'demo', 'exercise']) {
+    for (const name of ['flaw', 'star', 'rules', 'exercise']) {
       await expect(figure(page, name)).toHaveAttribute('data-state', 'ready');
     }
   });
@@ -158,11 +158,11 @@ test.describe('page', () => {
 
   test('GPU stencil values match the explanation', async ({ page }) => {
     // The first star triangle is one-sided, so its color shows how the GPU saw it.
-    const demo = figure(page, 'demo');
+    const demo = figure(page, 'star');
     await demo.getByRole('slider').fill('1');
     const text = await demo.locator('[data-status]').textContent();
     const [r, , b] = await demo.locator('[data-stencil]').evaluate(async (canvas) => {
-      const input = document.querySelector<HTMLInputElement>('[data-figure="demo"] [data-step]')!;
+      const input = document.querySelector<HTMLInputElement>('[data-figure="star"] [data-step]')!;
       input.dispatchEvent(new Event('input')); // Draw now, so the canvas can be read below.
       const c = document.createElement('canvas').getContext('2d')!;
       const source = canvas as HTMLCanvasElement;
@@ -177,11 +177,11 @@ test.describe('page', () => {
   });
 
   test('demo works with the keyboard', async ({ page }) => {
-    const demo = figure(page, 'demo');
+    const demo = figure(page, 'star');
     const point = demo.getByRole('button', { name: /^Point 1,/ });
     await point.focus();
     expect(
-      await changes(page, '[data-color]', async () => {
+      await changes(page, '[data-figure="star"] [data-color]', async () => {
         for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowDown');
       }),
     ).toBe(true);
@@ -189,27 +189,31 @@ test.describe('page', () => {
 
     await demo.getByRole('slider').focus();
     await page.keyboard.press('Home');
-    await expect(demo.locator('[data-status]')).toContainText('Step 1: clear');
+    await expect(demo.locator('[data-status]')).toContainText('every counter is 0');
     await page.keyboard.press('ArrowRight');
-    await expect(demo.locator('[data-status]')).toContainText('Triangle 1 of 8');
+    await expect(demo.locator('[data-status]')).toContainText('triangle 1 of 8');
     await page.keyboard.press('End');
-    await expect(demo.locator('[data-status]')).toContainText('Step 3: cover');
+    await expect(demo.locator('[data-status]')).toContainText('Paint:');
 
-    await demo.getByRole('radio', { name: 'Star' }).focus();
+    const rules = figure(page, 'rules');
+    const flip = rules.getByRole('button', { name: 'Reverse inner ring' });
+    await expect(flip).toBeVisible();
+    await rules.getByRole('radio', { name: 'Donut' }).focus();
     await page.keyboard.press('ArrowRight');
-    await expect(demo.getByRole('button', { name: 'Reverse inner ring' })).toBeVisible();
+    await expect(rules.getByRole('radio', { name: 'Loop' })).toBeChecked();
+    await expect(flip).toBeHidden();
   });
 
   test('demo works with the mouse', async ({ page }) => {
-    const demo = figure(page, 'demo');
-    await demo.getByRole('radio', { name: 'Donut' }).click();
+    const demo = figure(page, 'rules');
+    await expect(demo.locator('[data-probe]')).toContainText('+1 −1 = 0');
     expect(
-      await changes(page, '[data-color]', () =>
+      await changes(page, '[data-figure="rules"] [data-color]', () =>
         demo.getByRole('button', { name: 'Reverse inner ring' }).click(),
       ),
     ).toBe(true);
     await expect(demo.locator('[data-probe]')).toContainText('+2');
-    expect(await changes(page, '[data-color]', () => demo.getByRole('radio', { name: 'Even-odd' }).click())).toBe(true);
+    expect(await changes(page, '[data-figure="rules"] [data-color]', () => demo.getByRole('radio', { name: 'Even-odd' }).click())).toBe(true);
 
     const point = demo.getByRole('button', { name: /^Point 1,/ });
     const box = (await point.boundingBox())!;
@@ -223,10 +227,10 @@ test.describe('page', () => {
   });
 
   test('play runs to the end', async ({ page }) => {
-    const demo = figure(page, 'demo');
+    const demo = figure(page, 'star');
     await demo.getByRole('button', { name: 'Play' }).click();
-    await expect(demo.locator('[data-status]')).toContainText('Triangle 1 of 8');
-    await expect(demo.locator('[data-status]')).toContainText('Step 3', { timeout: 15_000 });
+    await expect(demo.locator('[data-status]')).toContainText('triangle 1 of 8');
+    await expect(demo.locator('[data-status]')).toContainText('Paint:', { timeout: 15_000 });
     await expect(demo.getByRole('button', { name: 'Play' })).toBeVisible();
   });
 
@@ -252,6 +256,62 @@ test.describe('page', () => {
       SOLUTION.replace('increment', 'x').replace('decrement', 'increment').replace('x-', 'decrement-'),
     );
     await expect(verdict).toContainText('Solved');
+  });
+
+  test('editors color code as it is typed', async ({ page }) => {
+    const exercise = figure(page, 'exercise');
+    const shader = exercise.getByLabel(/Cover shader/);
+    const colors = exercise.locator('[data-colors="wgsl"]');
+    const code = `// if 1
+fn wave(x: f32) -> vec4f { /* let
+  "x" */ let y1 = 0x1Fu + 1.5e-3;
+  return vec4f(sin(x), @a "open
+}
+/* unfinished <b>`;
+    await shader.fill(code);
+    const read = () =>
+      colors.evaluate((el) => ({
+        text: el.textContent,
+        tokens: [...el.children].map((t) => `${t.className.slice(6)} ${t.textContent}`),
+      }));
+    expect(await read()).toEqual({
+      text: code,
+      tokens: [
+        'comment // if 1',
+        'keyword fn',
+        'function wave',
+        'type f32',
+        'type vec4f',
+        'comment /* let\n  "x" */',
+        'keyword let',
+        'number 0x1Fu',
+        'number 1.5e-3',
+        'keyword return',
+        'type vec4f',
+        'function sin',
+        'attribute @a',
+        'string "open',
+        'comment /* unfinished <b>',
+      ],
+    });
+
+    // The colored copy must stay exactly under the real text, also when scrolled.
+    await shader.fill('a'.repeat(300));
+    await shader.press('End');
+    await shader.pressSequentially('bc');
+    await expect
+      .poll(() =>
+        colors.evaluate((el) => {
+          const editor = document.querySelector<HTMLElement>('[data-source="wgsl"]')!;
+          const shift = editor.getBoundingClientRect().left - el.getBoundingClientRect().left;
+          return editor.scrollLeft > 0 && Math.abs(shift - editor.scrollLeft) < 1;
+        }),
+      )
+      .toBe(true);
+    expect((await read()).text).toBe('a'.repeat(300) + 'bc');
+    await exercise.getByRole('button', { name: 'Start over' }).click();
+    await expect(colors).toContainText('fn fragmentMain');
+    await expect(exercise.locator('[data-errors]')).toBeEmpty();
   });
 
   test('shader edits run live', async ({ page }) => {
@@ -311,7 +371,7 @@ test('demo and exercise work with touch', async ({ browser }) => {
   });
   const page = await context.newPage();
   await page.goto(LESSON);
-  const demo = figure(page, 'demo');
+  const demo = figure(page, 'rules');
   await expect(demo).toHaveAttribute('data-state', 'ready');
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -352,7 +412,7 @@ test('images appear without WebGPU or a GPU', async ({ page }) => {
       Object.defineProperty(navigator, 'gpu', { value, configurable: true });
     }, broken);
     await page.goto(LESSON);
-    for (const name of ['flaw', 'demo', 'exercise']) {
+    for (const name of ['flaw', 'star', 'rules', 'exercise']) {
       const root = figure(page, name);
       await expect(root.locator('[data-failure]')).toContainText('Showing an image instead');
       const image = root.getByRole('img');
@@ -360,5 +420,21 @@ test('images appear without WebGPU or a GPU', async ({ page }) => {
       expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(400);
       await expect(root.locator('canvas').first()).toBeHidden();
     }
+  }
+});
+
+test('links work with and without a trailing slash', async ({ page, baseURL }) => {
+  const home = baseURL!;
+  const lesson = new URL(LESSON, home).href;
+  for (const trim of [false, true]) {
+    const open = (url: string) => page.goto(trim ? url.replace(/\/$/, '') : url);
+    await open(home);
+    await page.getByRole('link', { name: /Stencil-then-cover/ }).click();
+    await expect(page).toHaveURL(lesson);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Stencil-then-cover');
+    await open(lesson);
+    await page.getByRole('link', { name: 'All lessons' }).click();
+    await expect(page).toHaveURL(home);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('UI engineers');
   }
 });
