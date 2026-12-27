@@ -1,0 +1,23 @@
+---
+import ExerciseFigure from '../../components/ExerciseFigure.astro';
+import fallback from './fallback-exercise.png';
+import { PIXELS, STARTER_WGSL } from './starter';
+
+const editors = [{ id: 'wgsl', label: 'Fragment shader (WGSL)', source: STARTER_WGSL }];
+---
+
+<ExerciseFigure
+  {editors}
+  {fallback}
+  pixels={PIXELS}
+  alt="Left, the starting point: a triangle in one flat purple. Right, the target: the same triangle, fading from blue on the left to pink on the right."
+>
+  <Fragment slot="caption">
+    This image is 40 pixels wide. Changes run as you type. If your code has a mistake, the last working
+    picture stays up.
+  </Fragment>
+</ExerciseFigure>
+
+<script>
+  import './exercise';
+</script>

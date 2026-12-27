@@ -1,7 +1,7 @@
 # GPU graphics for UI engineers
 
 An interactive course on how UI renderers draw, using WebGPU, with Flutter's Impeller as the case
-study. Lesson 12, stencil-then-cover, is the first one written. See [PLAN.md](PLAN.md) for the rest.
+study. Lessons 1 and 12 are written so far. See [PLAN.md](PLAN.md) for the rest.
 
 ```sh
 npm install
@@ -11,7 +11,7 @@ npm test         # needs Chromium: npx playwright install chromium
 ```
 
 After changing a figure, retake its fallback image: run `npm run dev`, then
-`npm run capture-fallbacks` in another terminal.
+`npm run capture-fallbacks` in another terminal. Add `-- how-a-gpu-draws` to retake only that lesson's.
 
 ## Publishing
 
