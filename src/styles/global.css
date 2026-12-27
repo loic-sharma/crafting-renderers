@@ -1,0 +1,333 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #14171c);
+  --text: light-dark(#1b1f26, #e4e7ec);
+  --muted: light-dark(#59616e, #a3acba);
+  --panel: light-dark(#f1f3f6, #1f242c);
+  --line: light-dark(#d5dae1, #343b46);
+  --control-line: light-dark(#7b8492, #7b8492);
+  --link: light-dark(#5a35b5, #bda6ff);
+  --accent: light-dark(#5a35b5, #bda6ff);
+  --focus: light-dark(#2973e0, #90c2ff);
+  --error: light-dark(#b3261e, #ff9a8f);
+
+  /* Drawings sit on the same white paper in both themes, so their colors read the same. */
+  --paper: #ffffff;
+  --ink: #1b1f26;
+
+  /* Keep in step with renderer/shaders/stencil-view.wgsl. */
+  --stencil-n3: rgb(122 38 6);
+  --stencil-n2: rgb(220 85 24);
+  --stencil-n1: rgb(255 181 133);
+  --stencil-zero: var(--paper);
+  --stencil-p1: rgb(144 194 255);
+  --stencil-p2: rgb(41 115 224);
+  --stencil-p3: rgb(16 53 132);
+
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font:
+    1.0625rem/1.65 system-ui,
+    sans-serif;
+}
+
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 5rem;
+}
+.page > :is(h1, h2, h3, p, ul, ol, table, pre, details, aside) {
+  max-width: 68ch;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+h1 {
+  margin: 2.5rem 0 1rem;
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  letter-spacing: -0.02em;
+}
+h2 {
+  margin: 3.5rem 0 1rem;
+  font-size: 1.6rem;
+  letter-spacing: -0.01em;
+}
+.live h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.15em;
+}
+li {
+  margin: 0.4rem 0;
+}
+:not(pre) > code {
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background: var(--panel);
+  font: 0.9em var(--mono);
+  overflow-wrap: anywhere;
+}
+td > code {
+  white-space: nowrap;
+}
+pre.astro-code {
+  padding: 1rem;
+  border-radius: 6px;
+  font: 0.875rem/1.6 var(--mono);
+}
+@media (prefers-color-scheme: dark) {
+  .astro-code,
+  .astro-code span {
+    background-color: var(--panel) !important;
+    color: var(--shiki-dark) !important;
+  }
+}
+
+table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+th,
+td {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+button,
+.segmented span {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+button:hover:not(:disabled),
+.segmented label:hover span {
+  background: var(--panel);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible,
+.segmented input:focus-visible + span {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Interactive figures */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+.bar [data-flip][hidden] {
+  display: none;
+}
+.segmented {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.segmented legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.segmented label {
+  position: relative;
+}
+.segmented input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segmented span {
+  display: block;
+  margin-right: -1px;
+  border-radius: 0;
+}
+.segmented label:first-of-type span {
+  border-radius: 6px 0 0 6px;
+}
+.segmented label:last-of-type span {
+  margin-right: 0;
+  border-radius: 0 6px 6px 0;
+}
+.segmented input:checked + span,
+.segmented label:hover input:checked + span {
+  background: var(--accent);
+  color: var(--page);
+}
+.segmented input:focus-visible + span {
+  position: relative;
+  z-index: 1;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 1.25rem;
+}
+.stage {
+  position: relative;
+  aspect-ratio: 1;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+.stage canvas,
+.stage svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.stage svg {
+  overflow: visible;
+  pointer-events: none;
+}
+.outline,
+.triangle,
+.cross {
+  fill: none;
+  stroke: var(--ink);
+  vector-effect: non-scaling-stroke;
+}
+.outline {
+  stroke-width: 1.5;
+}
+.triangle {
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
+  stroke-linejoin: round;
+}
+.cross {
+  stroke-width: 2.5;
+}
+
+.drag-point {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: grab;
+}
+.drag-point:hover:not(:disabled) {
+  background: rgb(27 31 38 / 0.12);
+}
+.drag-point:active {
+  cursor: grabbing;
+}
+.drag-point.anchor::before {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.drag-point:focus-visible {
+  outline-color: #2973e0;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  margin: 0.6rem 0 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.legend i {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--control-line);
+  border-radius: 3px;
+}
+.hint {
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+.stepper input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  accent-color: var(--accent);
+}
+.stepper [data-play] {
+  min-width: 4.75rem;
+}
+.status {
+  margin: 0.6rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

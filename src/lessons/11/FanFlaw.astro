@@ -1,0 +1,59 @@
+---
+import GpuFigure from '../../components/GpuFigure.astro';
+import fallback from './fallback-flaw.png';
+import { letterA, SHAPES, SIZE } from './shapes';
+import { toSvgPath } from '../../renderer/path';
+
+const paths = [SHAPES.star(), letterA()];
+---
+
+<GpuFigure
+  name="flaw"
+  fallback={fallback}
+  alt="A star and a letter A filled with a plain triangle fan. Paint spills past the star’s edge, and fills the hole and the gap between the legs of the A."
+>
+  <div class="pair">
+    {
+      paths.map((path) => (
+        <div class="stage">
+          <canvas aria-hidden="true" />
+          <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
+            <path d={toSvgPath(path)} class="outline" />
+          </svg>
+        </div>
+      ))
+    }
+  </div>
+  <p class="visually-hidden">
+    A star and a letter A filled with a plain triangle fan. Paint spills past the star’s
+    edge, and fills the hole and the gap between the legs of the A.
+  </p>
+  <Fragment slot="caption">
+    Lesson 10’s triangle fan, drawing a star and a letter A. The black line is the shape we asked
+    for. The fan spills past the star’s edge, and fills both the hole and the gap between the legs of
+    the A.
+  </Fragment>
+</GpuFigure>
+
+<script>
+  import { configureCanvas, fitCanvases, startFigure } from '../../gpu/figure';
+  import { fanTriangles } from '../../renderer/path';
+  import { Renderer } from '../../renderer/renderer';
+  import { PURPLE } from './colors';
+  import { letterA, SHAPES, SIZE } from './shapes';
+
+  const root = document.querySelector<HTMLElement>('[data-figure="flaw"]')!;
+  void startFigure(root, (gpu) => {
+    const renderer = new Renderer(gpu.device, gpu.format);
+    const canvases = [...root.querySelectorAll('canvas')];
+    const contexts = canvases.map((canvas) => configureCanvas(canvas, gpu));
+    const shapes = [SHAPES.star(), letterA()].map(fanTriangles);
+    fitCanvases(canvases, () => {
+      contexts.forEach((context, i) =>
+        renderer.renderDirect(context.getCurrentTexture(), SIZE, [
+          { triangles: shapes[i]!, color: PURPLE },
+        ]),
+      );
+    });
+  });
+</script>

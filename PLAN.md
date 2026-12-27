@@ -1,0 +1,129 @@
+# Plan
+
+A public, interactive course that teaches GPU graphics for UI renderers, using WebGPU only and
+Flutter's Impeller as the case study.
+
+**Status:** lesson 11 is built as a prototype of the format, and is waiting for the course owner's
+approval. No other lesson has been started.
+
+## Approved decisions
+
+| Topic         | Decision                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| Audience      | Public; UI engineers who are new to graphics                                                                |
+| Goal          | Teach UI rendering, with Impeller as the case study. Source links serve readers who want to contribute.     |
+| Graphics API  | WebGPU and WGSL only. No WebGL, and no engine such as Three.js.                                             |
+| Site          | TypeScript, static site, Astro with MDX                                                                     |
+| Interactivity | Live WGSL editing in the page                                                                               |
+| Math          | Assume rusty. Teach each piece when a lesson first needs it.                                                |
+| Length        | 27 lessons of about 45–60 minutes each                                                                      |
+| Location      | This repository, separate from Flutter                                                                      |
+
+Every lesson:
+
+- extends one renderer, a mini Impeller, that grows through the whole course;
+- opens with a visible flaw left by an earlier lesson, then fixes it;
+- has an interactive demo, a WGSL exercise and a "Where this lives in Impeller" link;
+- shows a video or image when WebGPU is unavailable.
+
+## Lesson 11: done when
+
+- [x] All three shapes match a Canvas 2D reference under both fill rules, apart from edge pixels
+- [x] Overlapping translucent paths blend correctly, with no stencil left over from the previous path
+- [x] Demo and exercise work with mouse, touch and keyboard
+- [x] The fallback appears when WebGPU is missing
+- [x] The page is checked in a real browser with WebGPU, or the gap is reported. Checked in headless
+      Chromium with a software GPU. **Not yet checked** on a real GPU, or in Safari or Firefox.
+- [ ] The course owner approves the lesson format
+
+## Curriculum
+
+### Part 1: GPU foundations
+
+| Lesson              | Covers                                         |
+| ------------------- | ---------------------------------------------- |
+| 1. How a GPU draws  | CPU vs. GPU, the pipeline, a frame's lifecycle |
+| 2. First triangle   | Device, buffers, pipelines, command encoding   |
+| 3. WGSL and data    | Interpolation, uniforms, memory alignment      |
+| 4. Coordinates      | Matrices, from logical pixels to clip space    |
+| 5. Textures         | Samplers, filtering, mipmaps                   |
+| 6. Color            | sRGB, premultiplied alpha, source-over         |
+
+Project: draw colored, transformed, textured rectangles.
+
+### Part 2: Shapes and edges
+
+| Lesson                           | Covers                                                |
+| -------------------------------- | ----------------------------------------------------- |
+| 7. Rasterization                 | Aliasing and MSAA                                     |
+| 8. Signed distance fields (SDFs) | Circles, rounded rects, derivative-based antialiasing |
+| 9. Curves                        | Béziers, flattening, Wang's formula                   |
+| 10. Convex fills                 | Tessellation and winding                              |
+| 11. Stencil-then-cover           | Concave fills, nonzero and even-odd rules             |
+| 12. Strokes                      | Joins, caps, hairlines, overdraw                      |
+
+Project: an SVG path viewer.
+
+### Part 3: Painting and compositing
+
+| Lesson        | Covers                            |
+| ------------- | --------------------------------- |
+| 13. Gradients | Tile modes and dithering          |
+| 14. Clipping  | Scissor, then stencil, then depth |
+| 15. Layers    | Offscreen passes and `saveLayer`  |
+| 16. Blending  | Porter-Duff and advanced modes    |
+| 17. Filters   | Color filters and image filters   |
+
+Project: a card UI with clips, layers and blends.
+
+### Part 4: Text and effects
+
+| Lesson               | Covers                                                   |
+| -------------------- | -------------------------------------------------------- |
+| 18. Text             | Glyph atlases, packing, instancing, subpixel positioning |
+| 19. Gaussian blur    | From naive to production quality                         |
+| 20. Fast shadows     | Closed-form blur and shadow meshes                       |
+| 21. Backdrop filters | Frosted glass, pass splitting, clip replay               |
+
+Project: a scrolling frosted-glass app screen with text.
+
+### Part 5: Renderer engineering
+
+| Lesson              | Covers                                              |
+| ------------------- | --------------------------------------------------- |
+| 22. Architecture    | Display lists, entities, contents, geometry         |
+| 23. Pipelines       | Variants, precompilation, shader jank               |
+| 24. Frame resources | Per-frame buffers, frames in flight, texture reuse  |
+| 25. Mobile GPUs     | Tiles, load/store, transient attachments, bandwidth |
+| 26. Performance     | Batching, overdraw, opaque reordering, profiling    |
+| 27. Other designs   | SDF-first and compute renderers such as Vello       |
+
+Capstone: render a Flutter-like UI, then profile and optimize it.
+
+## WebGPU constraints
+
+WebGPU lacks several features Impeller uses. Each workaround can become an exercise.
+
+| Impeller uses                         | In WebGPU                                          | Workaround                                                                       |
+| ------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Framebuffer fetch for advanced blends | Only an [experimental Chromium extension][fetch] found | Split the pass and sample a copy of the backdrop, as Impeller does without fetch |
+| Triangle fans                         | Not available                                      | Triangle lists or strips                                                         |
+| Decal sampling                        | Not available                                      | Check texture coordinates in the shader                                          |
+| Built-in mipmap generation            | Not available                                      | Render each level from the previous one                                          |
+| Transient attachments                 | [Added in Chrome 146][transient]                   | Detect `TRANSIENT_ATTACHMENT` and fall back to a normal attachment               |
+| 16-bit shader floats                  | Optional `shader-f16` feature                      | Use `f32` by default                                                             |
+
+Chrome, Safari 26 and Firefox [support WebGPU][support], but that late-2025 article listed gaps on
+Linux and Android.
+
+[fetch]: https://dawn.googlesource.com/dawn/+/refs/heads/main/docs/tint/extensions/chromium_experimental_framebuffer_fetch.md
+[transient]: https://developer.chrome.com/blog/new-in-webgpu-146
+[support]: https://web.dev/blog/webgpu-supported-major-browsers
+
+## Not yet verified
+
+- The Metal, Vulkan and OpenGL ES backends were only skimmed. Read them before writing lessons 23–25.
+- WebGPU facts and browser support came from search summaries and general knowledge. Recheck them
+  before publishing.
+- No Impeller code was run. The findings come from reading source.
+- Hosting, the course's public name and its license are undecided. Ask the course owner when they matter.
