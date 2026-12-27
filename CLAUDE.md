@@ -2,7 +2,7 @@
 
 - Read [PLAN.md](PLAN.md) first. Its decisions are settled. [IMPELLER_NOTES.md](IMPELLER_NOTES.md)
   has findings about Impeller, including things that are easy to get wrong.
-- **Do not start another lesson until the course owner approves lesson 11's format.**
+- Lesson 11's format is approved. Follow it in other lessons.
 - The course owner is an expert in the Flutter framework and embedders, and a beginner at graphics.
   Readers are UI engineers new to graphics. Compare to Flutter freely, and explain every graphics term
   on first use.
