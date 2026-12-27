@@ -35,7 +35,7 @@ const isZero = (p: Point) => p.x === 0 && p.y === 0;
 
 /**
  * Wang's formula: how many equal steps of t keep a cubic Bézier within
- * `TOLERANCE` of the true curve. Lesson 9 derives it.
+ * `TOLERANCE` of the true curve. Lesson 10 derives it.
  */
 function cubicSegmentCount(p0: Point, p1: Point, p2: Point, p3: Point): number {
   const bend = Math.max(

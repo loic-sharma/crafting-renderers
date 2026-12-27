@@ -1,7 +1,7 @@
 # GPU graphics for UI engineers
 
 An interactive course on how UI renderers draw, using WebGPU, with Flutter's Impeller as the case
-study. Lesson 11 exists as a prototype of the lesson format. See [PLAN.md](PLAN.md) for the rest.
+study. Lesson 12, stencil-then-cover, is the first one written. See [PLAN.md](PLAN.md) for the rest.
 
 ```sh
 npm install

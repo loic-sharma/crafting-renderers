@@ -4,11 +4,11 @@ import { chromium } from '@playwright/test';
 import astroConfig from '../astro.config.mjs';
 import { SOFTWARE_WEBGPU_FLAGS } from './browser-flags.mjs';
 
-const OUTPUT = 'src/lessons/11';
+const OUTPUT = 'src/lessons/stencil-then-cover';
 const browser = await chromium.launch({ args: SOFTWARE_WEBGPU_FLAGS });
 const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 1000, height: 900 } });
 page.setDefaultTimeout(8000);
-await page.goto(`http://localhost:4321${astroConfig.base}/lessons/11-stencil-then-cover/`);
+await page.goto(`http://localhost:4321${astroConfig.base}/lessons/stencil-then-cover/`);
 await page.waitForSelector('[data-figure="exercise"][data-state="ready"]');
 
 /** Takes a picture of each stage, then lays them out in a grid with labels. */

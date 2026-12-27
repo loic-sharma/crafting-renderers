@@ -2,7 +2,7 @@
 
 - Read [PLAN.md](PLAN.md) first. Its decisions are settled. [IMPELLER_NOTES.md](IMPELLER_NOTES.md)
   has findings about Impeller, including things that are easy to get wrong.
-- Lesson 11's format is approved. Follow it in other lessons.
+- The format of lesson 12, stencil-then-cover, is approved. Follow it in other lessons.
 - The course owner is an expert in the Flutter framework and embedders, and a beginner at graphics.
   Readers are UI engineers new to graphics. Compare to Flutter freely, and explain every graphics term
   on first use.
@@ -16,7 +16,8 @@
 - `src/gpu/figure.ts`, `src/components/GpuFigure.astro`: starting a live figure, and its fallback image.
 - `src/editor/highlight.ts`: syntax coloring for the code editors.
 - `src/link.ts`: use this for every link between pages, not a relative address.
-- `src/lessons/<number>/`: one lesson's figures. Its text is in `src/pages/lessons/`.
+- `src/lessons/<name>/`: one lesson's figures. Its text is `src/pages/lessons/<name>.mdx`. Keep lesson
+  numbers out of file names and addresses, so that the plan can change without breaking links.
 - `tests/`: compares the renderer with Canvas 2D, and uses the page by mouse, touch and keyboard.
 
 ## Checks

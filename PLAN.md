@@ -3,8 +3,9 @@
 A public, interactive course that teaches GPU graphics for UI renderers, using WebGPU only and
 Flutter's Impeller as the case study.
 
-**Status:** lesson 11 is published at https://loic-sharma.github.io/crafting-renderers/, and the course
-owner has approved its format. The other lessons should follow it. None of them has been started.
+**Status:** lesson 12, stencil-then-cover, is published at
+https://loic-sharma.github.io/crafting-renderers/, and the course owner has approved its format. The other
+lessons should follow it. None of them has been started.
 
 ## Approved decisions
 
@@ -16,7 +17,7 @@ owner has approved its format. The other lessons should follow it. None of them 
 | Site          | TypeScript, static site, Astro with MDX                                                                     |
 | Interactivity | Live WGSL editing in the page                                                                               |
 | Math          | Assume rusty. Teach each piece when a lesson first needs it.                                                |
-| Length        | 27 lessons of about 45–60 minutes each                                                                      |
+| Length        | 32 lessons of about 45–60 minutes each                                                                      |
 | Hosting       | GitHub Pages, published from `main`                                                                         |
 | License       | 3-clause BSD, the same terms as Flutter                                                                    |
 | Location      | This repository, separate from Flutter                                                                      |
@@ -31,7 +32,7 @@ Every lesson:
 - has an interactive demo, a WGSL exercise and a "Where this lives in Impeller" link;
 - shows a video or image when WebGPU is unavailable.
 
-## Lesson 11: done when
+## Lesson 12: done when
 
 - [x] All three shapes match a Canvas 2D reference under both fill rules, apart from edge pixels
 - [x] Overlapping translucent paths blend correctly, with no stencil left over from the previous path
@@ -46,14 +47,15 @@ Every lesson:
 
 ### Part 1: GPU foundations
 
-| Lesson              | Covers                                         |
-| ------------------- | ---------------------------------------------- |
-| 1. How a GPU draws  | CPU vs. GPU, the pipeline, a frame's lifecycle |
-| 2. First triangle   | Device, buffers, pipelines, command encoding   |
-| 3. WGSL and data    | Interpolation, uniforms, memory alignment      |
-| 4. Coordinates      | Matrices, from logical pixels to clip space    |
-| 5. Textures         | Samplers, filtering, mipmaps                   |
-| 6. Color            | sRGB, premultiplied alpha, source-over         |
+| Lesson             | Covers                                                              |
+| ------------------ | ------------------------------------------------------------------- |
+| 1. How a GPU draws | CPU vs. GPU, the pipeline, a frame's lifecycle                      |
+| 2. First triangle  | Device, pipeline, command encoding; points hard-coded in the shader |
+| 3. Vertex buffers  | Sending points and colors to the GPU, interpolation                 |
+| 4. Uniforms        | Values shared by a whole draw, memory alignment                     |
+| 5. Coordinates     | Matrices, from logical pixels to clip space                         |
+| 6. Textures        | Samplers, filtering, using ready-made mipmaps                       |
+| 7. Color           | sRGB, premultiplied alpha, source-over                              |
 
 Project: draw colored, transformed, textured rectangles.
 
@@ -61,48 +63,52 @@ Project: draw colored, transformed, textured rectangles.
 
 | Lesson                           | Covers                                                |
 | -------------------------------- | ----------------------------------------------------- |
-| 7. Rasterization                 | Aliasing and MSAA                                     |
-| 8. Signed distance fields (SDFs) | Circles, rounded rects, derivative-based antialiasing |
-| 9. Curves                        | Béziers, flattening, Wang's formula                   |
-| 10. Convex fills                 | Tessellation and winding                              |
-| 11. Stencil-then-cover           | Concave fills, nonzero and even-odd rules             |
-| 12. Strokes                      | Joins, caps, hairlines, overdraw                      |
+| 8. Rasterization                 | Aliasing and MSAA                                     |
+| 9. Signed distance fields (SDFs) | Circles, rounded rects, derivative-based antialiasing |
+| 10. Curves                       | Béziers, flattening, Wang's formula                   |
+| 11. Convex fills                 | Tessellation and winding                              |
+| 12. Stencil-then-cover           | Concave fills, nonzero and even-odd rules             |
+| 13. Stroke shapes                | Joins and caps                                        |
+| 14. Stroke overlaps              | The depth buffer, painting each pixel once, hairlines |
 
 Project: an SVG path viewer.
 
 ### Part 3: Painting and compositing
 
-| Lesson        | Covers                            |
-| ------------- | --------------------------------- |
-| 13. Gradients | Tile modes and dithering          |
-| 14. Clipping  | Scissor, then stencil, then depth |
-| 15. Layers    | Offscreen passes and `saveLayer`  |
-| 16. Blending  | Porter-Duff and advanced modes    |
-| 17. Filters   | Color filters and image filters   |
+| Lesson                   | Covers                                            |
+| ------------------------ | ------------------------------------------------- |
+| 15. Gradients            | Tile modes and dithering                          |
+| 16. Clipping             | Scissor, then stencil, then depth                 |
+| 17. Layers               | Offscreen passes, `saveLayer`, generating mipmaps |
+| 18. Porter-Duff blending | Blend modes the hardware can do                   |
+| 19. Advanced blends      | Splitting the pass to read what is already drawn  |
+| 20. Filters              | Color filters and image filters                   |
 
 Project: a card UI with clips, layers and blends.
 
 ### Part 4: Text and effects
 
-| Lesson               | Covers                                                   |
-| -------------------- | -------------------------------------------------------- |
-| 18. Text             | Glyph atlases, packing, instancing, subpixel positioning |
-| 19. Gaussian blur    | From naive to production quality                         |
-| 20. Fast shadows     | Closed-form blur and shadow meshes                       |
-| 21. Backdrop filters | Frosted glass, pass splitting, clip replay               |
+| Lesson               | Covers                                                |
+| -------------------- | ----------------------------------------------------- |
+| 21. Glyph atlas      | Drawing glyphs, packing them, instancing              |
+| 22. Sharp text       | Subpixel positioning and scaling                      |
+| 23. Gaussian blur    | From naive to production quality                      |
+| 24. Fast shadows     | Build the closed-form blur; only show the shadow mesh |
+| 25. Backdrop filters | Frosted glass, reusing pass splitting, clip replay    |
 
 Project: a scrolling frosted-glass app screen with text.
 
 ### Part 5: Renderer engineering
 
-| Lesson              | Covers                                              |
-| ------------------- | --------------------------------------------------- |
-| 22. Architecture    | Display lists, entities, contents, geometry         |
-| 23. Pipelines       | Variants, precompilation, shader jank               |
-| 24. Frame resources | Per-frame buffers, frames in flight, texture reuse  |
-| 25. Mobile GPUs     | Tiles, load/store, transient attachments, bandwidth |
-| 26. Performance     | Batching, overdraw, opaque reordering, profiling    |
-| 27. Other designs   | SDF-first and compute renderers such as Vello       |
+| Lesson                      | Covers                                                  |
+| --------------------------- | ------------------------------------------------------- |
+| 26. Architecture            | Display lists, entities, contents, geometry             |
+| 27. Pipelines               | Variants, precompilation, shader jank                   |
+| 28. Frame resources         | Per-frame buffers, frames in flight, texture reuse      |
+| 29. Mobile GPUs             | Tiles, load/store, transient attachments, bandwidth     |
+| 30. Profiling and overdraw  | Measuring a frame, finding wasted pixels                |
+| 31. Batching and reordering | Fewer draws, opaque shapes front to back                |
+| 32. Other designs           | A tour of SDF-first and compute renderers such as Vello |
 
 Capstone: render a Flutter-like UI, then profile and optimize it.
 
@@ -129,20 +135,20 @@ Linux and Android.
 ## Open items
 
 - **Next lesson:** don't start one until the course owner asks. Lesson 1 is the suggested next one.
-- **Browsers:** open lesson 11 in Safari, Firefox and on a phone. In Safari, check that the cursor lines up
+- **Browsers:** open lesson 12 in Safari, Firefox and on a phone. In Safari, check that the cursor lines up
   with the letters in the exercise's editors, since the colored text is a separate copy behind them.
 - **Security warnings:** `npm audit` reports 6 (2 high), all through Astro's dependencies. The only fix it
   offers is an older major version of Astro. The published site is static files, so these affect building
   it, not its readers. Check again when Astro updates.
 - **Branch rule:** pull requests with failing checks can still be merged, though they won't be published.
   A rule on `main` that requires `build` and `test` would stop that.
-- **Lesson 11's background notes:** they stand in for lessons 1–10. Replace them with links as those lessons
+- **Lesson 12's background notes:** they stand in for lessons 1–11. Replace them with links as those lessons
   are written.
 - **Public name:** undecided. Ask the course owner when it matters.
 
 ## Not yet verified
 
-- The Metal, Vulkan and OpenGL ES backends were only skimmed. Read them before writing lessons 23–25.
+- The Metal, Vulkan and OpenGL ES backends were only skimmed. Read them before writing lessons 27–29.
 - WebGPU facts and browser support came from search summaries and general knowledge. Recheck
   them as each lesson uses them.
 - No Impeller code was run. The findings come from reading source.

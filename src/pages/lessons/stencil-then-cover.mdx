@@ -1,16 +1,16 @@
 ---
 layout: ../../layouts/Lesson.astro
-number: 11
+number: 12
 title: Stencil-then-cover
 description: Fill any path, including concave and self-crossing ones, by counting in the stencil buffer.
 ---
 
-import fallbackRules from '../../lessons/11/fallback-rules.png';
-import fallbackStar from '../../lessons/11/fallback-star.png';
-import Exercise from '../../lessons/11/Exercise.astro';
-import FanFlaw from '../../lessons/11/FanFlaw.astro';
-import SharedSpoke from '../../lessons/11/SharedSpoke.astro';
-import StencilDemo from '../../lessons/11/StencilDemo.astro';
+import fallbackRules from '../../lessons/stencil-then-cover/fallback-rules.png';
+import fallbackStar from '../../lessons/stencil-then-cover/fallback-star.png';
+import Exercise from '../../lessons/stencil-then-cover/Exercise.astro';
+import FanFlaw from '../../lessons/stencil-then-cover/FanFlaw.astro';
+import SharedSpoke from '../../lessons/stencil-then-cover/SharedSpoke.astro';
+import StencilDemo from '../../lessons/stencil-then-cover/StencilDemo.astro';
 
 In Flutter you can hand `canvas.drawPath` any outline at all: a star, a letter, a scribble that
 crosses itself. A GPU can only fill triangles. Last lesson’s answer, the triangle fan, works for
@@ -22,7 +22,7 @@ This lesson fixes it without finding better triangles. We draw the same wrong tr
 them to count before we paint.
 
 <details>
-<summary>Background from lessons 1–10</summary>
+<summary>Background from lessons 1–11</summary>
 
 Those lessons aren’t written yet. This is what you need from them:
 
