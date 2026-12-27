@@ -1,17 +1,19 @@
-name: Publish to GitHub Pages
+name: Test and publish
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Let a running deployment finish, then publish only the newest waiting commit.
+# On main, let a running deployment finish, then publish only the newest waiting
+# commit. On a pull request, a new push replaces the run before it.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -43,6 +45,7 @@ jobs:
 
   deploy:
     needs: [build, test]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       pages: write
