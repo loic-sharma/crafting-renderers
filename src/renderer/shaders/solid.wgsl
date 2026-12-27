@@ -1,5 +1,5 @@
 struct Draw {
-  color: vec4f, // Premultiplied alpha.
+  color: vec4f, // Premultiplied by its alpha.
   size: vec2f,  // Drawing area, in logical units.
 }
 

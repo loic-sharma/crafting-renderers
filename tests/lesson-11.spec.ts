@@ -150,7 +150,7 @@ test.describe('page', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => ['error', 'warning'].includes(m.type()) && errors.push(m.text()));
     await page.goto(LESSON);
-    for (const name of ['flaw', 'demo', 'exercise']) {
+    for (const name of ['flaw', 'star', 'rules', 'exercise']) {
       await expect(figure(page, name)).toHaveAttribute('data-state', 'ready');
     }
   });
@@ -158,11 +158,11 @@ test.describe('page', () => {
 
   test('GPU stencil values match the explanation', async ({ page }) => {
     // The first star triangle is one-sided, so its color shows how the GPU saw it.
-    const demo = figure(page, 'demo');
+    const demo = figure(page, 'star');
     await demo.getByRole('slider').fill('1');
     const text = await demo.locator('[data-status]').textContent();
     const [r, , b] = await demo.locator('[data-stencil]').evaluate(async (canvas) => {
-      const input = document.querySelector<HTMLInputElement>('[data-figure="demo"] [data-step]')!;
+      const input = document.querySelector<HTMLInputElement>('[data-figure="star"] [data-step]')!;
       input.dispatchEvent(new Event('input')); // Draw now, so the canvas can be read below.
       const c = document.createElement('canvas').getContext('2d')!;
       const source = canvas as HTMLCanvasElement;
@@ -177,11 +177,11 @@ test.describe('page', () => {
   });
 
   test('demo works with the keyboard', async ({ page }) => {
-    const demo = figure(page, 'demo');
+    const demo = figure(page, 'star');
     const point = demo.getByRole('button', { name: /^Point 1,/ });
     await point.focus();
     expect(
-      await changes(page, '[data-color]', async () => {
+      await changes(page, '[data-figure="star"] [data-color]', async () => {
         for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowDown');
       }),
     ).toBe(true);
@@ -189,27 +189,31 @@ test.describe('page', () => {
 
     await demo.getByRole('slider').focus();
     await page.keyboard.press('Home');
-    await expect(demo.locator('[data-status]')).toContainText('Step 1: clear');
+    await expect(demo.locator('[data-status]')).toContainText('every counter is 0');
     await page.keyboard.press('ArrowRight');
-    await expect(demo.locator('[data-status]')).toContainText('Triangle 1 of 8');
+    await expect(demo.locator('[data-status]')).toContainText('triangle 1 of 8');
     await page.keyboard.press('End');
-    await expect(demo.locator('[data-status]')).toContainText('Step 3: cover');
+    await expect(demo.locator('[data-status]')).toContainText('Paint:');
 
-    await demo.getByRole('radio', { name: 'Star' }).focus();
+    const rules = figure(page, 'rules');
+    const flip = rules.getByRole('button', { name: 'Reverse inner ring' });
+    await expect(flip).toBeVisible();
+    await rules.getByRole('radio', { name: 'Donut' }).focus();
     await page.keyboard.press('ArrowRight');
-    await expect(demo.getByRole('button', { name: 'Reverse inner ring' })).toBeVisible();
+    await expect(rules.getByRole('radio', { name: 'Loop' })).toBeChecked();
+    await expect(flip).toBeHidden();
   });
 
   test('demo works with the mouse', async ({ page }) => {
-    const demo = figure(page, 'demo');
-    await demo.getByRole('radio', { name: 'Donut' }).click();
+    const demo = figure(page, 'rules');
+    await expect(demo.locator('[data-probe]')).toContainText('+1 −1 = 0');
     expect(
-      await changes(page, '[data-color]', () =>
+      await changes(page, '[data-figure="rules"] [data-color]', () =>
         demo.getByRole('button', { name: 'Reverse inner ring' }).click(),
       ),
     ).toBe(true);
     await expect(demo.locator('[data-probe]')).toContainText('+2');
-    expect(await changes(page, '[data-color]', () => demo.getByRole('radio', { name: 'Even-odd' }).click())).toBe(true);
+    expect(await changes(page, '[data-figure="rules"] [data-color]', () => demo.getByRole('radio', { name: 'Even-odd' }).click())).toBe(true);
 
     const point = demo.getByRole('button', { name: /^Point 1,/ });
     const box = (await point.boundingBox())!;
@@ -223,10 +227,10 @@ test.describe('page', () => {
   });
 
   test('play runs to the end', async ({ page }) => {
-    const demo = figure(page, 'demo');
+    const demo = figure(page, 'star');
     await demo.getByRole('button', { name: 'Play' }).click();
-    await expect(demo.locator('[data-status]')).toContainText('Triangle 1 of 8');
-    await expect(demo.locator('[data-status]')).toContainText('Step 3', { timeout: 15_000 });
+    await expect(demo.locator('[data-status]')).toContainText('triangle 1 of 8');
+    await expect(demo.locator('[data-status]')).toContainText('Paint:', { timeout: 15_000 });
     await expect(demo.getByRole('button', { name: 'Play' })).toBeVisible();
   });
 
@@ -367,7 +371,7 @@ test('demo and exercise work with touch', async ({ browser }) => {
   });
   const page = await context.newPage();
   await page.goto(LESSON);
-  const demo = figure(page, 'demo');
+  const demo = figure(page, 'rules');
   await expect(demo).toHaveAttribute('data-state', 'ready');
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -408,7 +412,7 @@ test('images appear without WebGPU or a GPU', async ({ page }) => {
       Object.defineProperty(navigator, 'gpu', { value, configurable: true });
     }, broken);
     await page.goto(LESSON);
-    for (const name of ['flaw', 'demo', 'exercise']) {
+    for (const name of ['flaw', 'star', 'rules', 'exercise']) {
       const root = figure(page, name);
       await expect(root.locator('[data-failure]')).toContainText('Showing an image instead');
       const image = root.getByRole('img');

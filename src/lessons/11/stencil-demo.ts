@@ -13,9 +13,6 @@ import { PURPLE } from './colors';
 import { createDragPoint } from './drag-point';
 import { reverse, SHAPES, SIZE, type ShapeName } from './shapes';
 
-const root = document.querySelector<HTMLElement>('[data-figure="demo"]')!;
-const find = <T extends Element>(selector: string) => root.querySelector<T>(selector)!;
-
 /** "+1", "−1" or "0", with a real minus sign. */
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
@@ -26,7 +23,8 @@ const PROBE_START: Record<ShapeName, { x: number; y: number }> = {
   loop: { x: 200, y: 210 },
 };
 
-function start(gpu: Gpu) {
+function start(demo: HTMLElement, gpu: Gpu) {
+  const find = <T extends Element>(selector: string) => demo.querySelector<T>(selector)!;
   const renderer = new Renderer(gpu.device, gpu.format);
   const stencilCanvas = find<HTMLCanvasElement>('[data-stencil]');
   const colorCanvas = find<HTMLCanvasElement>('[data-color]');
@@ -41,13 +39,13 @@ function start(gpu: Gpu) {
   const status = find<HTMLElement>('[data-status]');
   const editor = find<HTMLElement>('[data-editor]');
 
-  let shape: ShapeName = 'star';
+  let shape = demo.dataset.shape as ShapeName;
   let rule: FillRule = 'nonzero';
   let path: Path = [];
   let triangles: Triangle[] = [];
   let step = 0;
   let timer: number | undefined;
-  const probe = { ...PROBE_START.star };
+  const probe = { ...PROBE_START[shape] };
 
   // Step 0 is the cleared stencil, then one step per triangle, then the cover draw.
   const coverStep = () => triangles.length + 1;
@@ -69,16 +67,16 @@ function start(gpu: Gpu) {
   }
 
   function describeStep(): string {
-    if (step === 0) return 'Step 1: clear. Every stencil value is 0 and nothing is painted.';
+    if (step === 0) return 'Start: every counter is 0 and nothing is painted.';
     if (step === coverStep()) {
-      return 'Step 3: cover. One rectangle painted every nonzero pixel and set the stencil back to 0.';
+      return 'Paint: one rectangle colored every pixel that wasn’t 0, and set the counters back to 0.';
     }
     const face = facing(triangles[step - 1]!);
-    const direction = face > 0 ? 'counter-clockwise, a front face' : 'clockwise, a back face';
+    const direction = face > 0 ? 'counter-clockwise' : 'clockwise';
     const effect =
       rule === 'evenodd' ? 'it flips 0 and 1' : face > 0 ? 'it adds 1' : 'it subtracts 1';
-    const detail = face === 0 ? 'it has no area, so nothing changes' : `${direction}, so ${effect}`;
-    return `Step 2: stencil. Triangle ${step} of ${triangles.length}: ${detail}.`;
+    const detail = face === 0 ? 'has no area, so nothing changes' : `runs ${direction}, so ${effect}`;
+    return `Count: triangle ${step} of ${triangles.length} ${detail}.`;
   }
 
   function describeProbe(): string {
@@ -110,7 +108,7 @@ function start(gpu: Gpu) {
 
     const current = triangles[step - 1];
     const outline = toSvgPath(path);
-    root.querySelectorAll('[data-outline]').forEach((el) => el.setAttribute('d', outline));
+    demo.querySelectorAll('[data-outline]').forEach((el) => el.setAttribute('d', outline));
     find('[data-triangle]').setAttribute(
       'd',
       current ? `M${current.map((p) => `${p.x} ${p.y}`).join('L')}Z` : '',
@@ -133,7 +131,7 @@ function start(gpu: Gpu) {
   const probePoint = createDragPoint(find('[data-stencil]').parentElement!, probe, {
     label: 'Crosshair',
     className: 'probe',
-    describedBy: 'demo-hint',
+    describedBy: find('[data-hint]').id,
     onMove: update,
   });
 
@@ -143,7 +141,7 @@ function start(gpu: Gpu) {
       createDragPoint(editor, anchor, {
         label: `Point ${i + 1}`,
         className: 'anchor',
-        describedBy: 'demo-hint',
+        describedBy: find('[data-hint]').id,
         onMove: pathChanged,
       }),
     );
@@ -194,13 +192,13 @@ function start(gpu: Gpu) {
     );
   });
 
-  root.querySelectorAll<HTMLInputElement>('[name="demo-shape"]').forEach((input) =>
+  demo.querySelectorAll<HTMLInputElement>('[data-shape-choice]').forEach((input) =>
     input.addEventListener('change', () => {
       stop();
       load(input.value as ShapeName);
     }),
   );
-  root.querySelectorAll<HTMLInputElement>('[name="demo-rule"]').forEach((input) =>
+  demo.querySelectorAll<HTMLInputElement>('[data-rule-choice]').forEach((input) =>
     input.addEventListener('change', () => {
       rule = input.value as FillRule;
       update();
@@ -217,9 +215,15 @@ function start(gpu: Gpu) {
   });
 
   // Browsers can restore form choices on reload, so read them instead of assuming.
-  rule = find<HTMLInputElement>('[name="demo-rule"]:checked').value as FillRule;
-  load(find<HTMLInputElement>('[name="demo-shape"]:checked').value as ShapeName);
+  // A demo with nothing to choose has no inputs.
+  const chosen = (selector: string) =>
+    demo.querySelector<HTMLInputElement>(`${selector}:checked`)?.value;
+  rule = (chosen('[data-rule-choice]') ?? rule) as FillRule;
+  load((chosen('[data-shape-choice]') ?? shape) as ShapeName);
   fitCanvases([stencilCanvas, colorCanvas], draw);
 }
 
-void startFigure(root, start);
+document.querySelectorAll<HTMLElement>('[data-stencil-demo]').forEach((demo) => {
+  const figure = demo.querySelector<HTMLElement>('[data-figure]')!;
+  void startFigure(figure, (gpu) => start(demo, gpu));
+});
