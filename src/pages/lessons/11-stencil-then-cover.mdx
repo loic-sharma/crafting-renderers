@@ -9,6 +9,7 @@ import fallbackRules from '../../lessons/11/fallback-rules.png';
 import fallbackStar from '../../lessons/11/fallback-star.png';
 import Exercise from '../../lessons/11/Exercise.astro';
 import FanFlaw from '../../lessons/11/FanFlaw.astro';
+import SharedSpoke from '../../lessons/11/SharedSpoke.astro';
 import StencilDemo from '../../lessons/11/StencilDemo.astro';
 
 In Flutter you can hand `canvas.drawPath` any outline at all: a star, a letter, a scribble that
@@ -104,11 +105,19 @@ counter between 0 and 1 instead.
 
 ## Why the fan adds up to the winding number
 
-Think of the lines from the fan’s shared corner to the other points as spokes. Each triangle
-is then a tiny outline of its own: out along one spoke, across one edge
-of the path, and back along the next spoke. Neighboring triangles walk their shared spoke in opposite
-directions, so the spokes cancel. Only the path’s own edges are left, and so the total is the path’s
-own winding number.
+Think of the lines from the fan’s shared corner to the other points as spokes. Each triangle is then a
+tiny outline of its own: out along one spoke, across one edge of the path, and back along the next
+spoke. Here is the fan for a path with four points. The dot marks the shared corner:
+
+<SharedSpoke />
+
+Triangle 1 comes back along the orange spoke, and triangle 2 goes out along it. Seen from any pixel, a pen
+moving one way and then the other turns by equal and opposite amounts, so the spoke adds nothing to
+the total.
+
+A longer path has more spokes, and each one between two triangles cancels in the same way. The first and
+last spokes have a triangle on one side only, but those are edges of the path itself. So only the path’s
+edges are left, and the total is the path’s own winding number.
 
 ## The stencil buffer
 
