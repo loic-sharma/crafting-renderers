@@ -3,8 +3,8 @@
 A public, interactive course that teaches GPU graphics for UI renderers, using WebGPU only and
 Flutter's Impeller as the case study.
 
-**Status:** lesson 11 is built, and the course owner has approved its format. The other lessons should
-follow it. None of them has been started.
+**Status:** lesson 11 is published at https://loic-sharma.github.io/crafting-renderers/, and the course
+owner has approved its format. The other lessons should follow it. None of them has been started.
 
 ## Approved decisions
 
@@ -38,8 +38,8 @@ Every lesson:
 - [x] Demo and exercise work with mouse, touch and keyboard
 - [x] The fallback appears when WebGPU is missing
 - [x] The page is checked in a real browser with WebGPU, or the gap is reported. Checked in headless
-      Chromium with a software GPU. The course owner also ran it
-      locally. **Not yet confirmed** in Safari or Firefox.
+      Chromium with a software GPU. The course owner also ran it locally. For the rest, see
+      [Open items](#open-items).
 - [x] The course owner approves the lesson format
 
 ## Curriculum
@@ -126,10 +126,23 @@ Linux and Android.
 [transient]: https://developer.chrome.com/blog/new-in-webgpu-146
 [support]: https://web.dev/blog/webgpu-supported-major-browsers
 
+## Open items
+
+- **Next lesson:** don't start one until the course owner asks. Lesson 1 is the suggested next one.
+- **Browsers:** open lesson 11 in Safari, Firefox and on a phone. In Safari, check that the cursor lines up
+  with the letters in the exercise's editors, since the colored text is a separate copy behind them.
+- **Security warnings:** `npm audit` reports 6 (2 high), all through Astro's dependencies. The only fix it
+  offers is an older major version of Astro. The published site is static files, so these affect building
+  it, not its readers. Check again when Astro updates.
+- **Branch rule:** pull requests with failing checks can still be merged, though they won't be published.
+  A rule on `main` that requires `build` and `test` would stop that.
+- **Lesson 11's background notes:** they stand in for lessons 1–10. Replace them with links as those lessons
+  are written.
+- **Public name:** undecided. Ask the course owner when it matters.
+
 ## Not yet verified
 
 - The Metal, Vulkan and OpenGL ES backends were only skimmed. Read them before writing lessons 23–25.
-- WebGPU facts and browser support came from search summaries and general knowledge. Recheck them
-  before publishing.
+- WebGPU facts and browser support came from search summaries and general knowledge. Recheck
+  them as each lesson uses them.
 - No Impeller code was run. The findings come from reading source.
-- The course's public name is undecided. Ask the course owner when it matters.
