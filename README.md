@@ -5,13 +5,18 @@ study. Lesson 11 exists as a prototype of the lesson format. See [PLAN.md](PLAN.
 
 ```sh
 npm install
-npm run dev      # http://localhost:4321
+npm run dev      # http://localhost:4321/crafting-renderers/
 npm run build    # type-checks, then builds to dist/
 npm test         # needs Chromium: npx playwright install chromium
 ```
 
 After changing a figure, retake its fallback image: run `npm run dev`, then
 `npm run capture-fallbacks` in another terminal.
+
+## Publishing
+
+Every push to `main` publishes to https://loic-sharma.github.io/crafting-renderers/, using
+`.github/workflows/deploy.yml`. This needs **GitHub Actions** set as the source under Settings > Pages.
 
 ## Credits
 

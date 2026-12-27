@@ -20,8 +20,12 @@
 
 ## Checks
 
-Run `npm run build` and `npm test`. Headless Chromium without a GPU crashes when drawing to a WebGPU
-canvas unless it gets the flags in `scripts/browser-flags.mjs`.
+Run `npm run build` and `npm test`. When Astro detects an AI agent it moves the dev server to the
+background, which Playwright takes for a crash, so agents must start `npm run dev` before `npm test`, and
+run `npx astro dev stop` afterwards.
+
+Headless Chromium without a GPU crashes when drawing to a WebGPU canvas unless it gets the flags in
+`scripts/browser-flags.mjs`.
 
 The stencil view's colors are in both `src/renderer/shaders/stencil-view.wgsl` and
 `src/styles/global.css`. Change them together.

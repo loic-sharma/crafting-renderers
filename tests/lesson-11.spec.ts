@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const LESSON = '/lessons/11-stencil-then-cover/';
+const LESSON = 'lessons/11-stencil-then-cover/';
 const SOLUTION = `
   stencilFront: { compare: "always", passOp: "increment-wrap" },
   stencilBack: { compare: "always", passOp: "decrement-wrap" },
@@ -27,11 +27,11 @@ test.describe('renderer against Canvas 2D', () => {
     options: { scene: string[]; rule: 'nonzero' | 'evenodd'; jitter?: number; leak?: boolean },
   ) {
     return page.evaluate(async ({ scene, rule, jitter = 0, leak = false }) => {
-      const load = (path: string) => import(/* @vite-ignore */ path);
-      const { Renderer } = await load('/src/renderer/renderer.ts');
-      const { fanTriangles, toSvgPath } = await load('/src/renderer/path.ts');
-      const { FILL_STATES } = await load('/src/renderer/stencil-state.ts');
-      const shapes = await load('/src/lessons/11/shapes.ts');
+      const load = (path: string) => import(/* @vite-ignore */ new URL(path, location.href).href);
+      const { Renderer } = await load('src/renderer/renderer.ts');
+      const { fanTriangles, toSvgPath } = await load('src/renderer/path.ts');
+      const { FILL_STATES } = await load('src/renderer/stencil-state.ts');
+      const shapes = await load('src/lessons/11/shapes.ts');
 
       const adapter = await navigator.gpu.requestAdapter();
       const device = await adapter!.requestDevice();
@@ -113,7 +113,7 @@ test.describe('renderer against Canvas 2D', () => {
     }, options);
   }
 
-  test.beforeEach(({ page }) => page.goto('/'));
+  test.beforeEach(({ page }) => page.goto('./'));
 
   for (const rule of ['nonzero', 'evenodd'] as const) {
     test(`every shape, ${rule}`, async ({ page }) => {
