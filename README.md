@@ -15,8 +15,8 @@ After changing a figure, retake its fallback image: run `npm run dev`, then
 
 ## Publishing
 
-Every push to `main` publishes to https://loic-sharma.github.io/crafting-renderers/, using
-`.github/workflows/deploy.yml`. This needs **GitHub Actions** set as the source under Settings > Pages.
+Every push to `main` that builds and passes the tests is published to
+https://loic-sharma.github.io/crafting-renderers/, using `.github/workflows/deploy.yml`. This needs **GitHub Actions** set as the source under Settings > Pages.
 
 ## Credits
 
