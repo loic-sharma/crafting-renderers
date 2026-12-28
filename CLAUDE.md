@@ -15,6 +15,11 @@
 Check claims about Flutter against the pinned source, including the course owner's. If they differ, say so
 and write only what holds either way.
 
+- "Go further" tasks: use only what has been taught, or give hints. Write the solution that readers are
+  likely to reach first.
+- The opening flaw and "What it costs" sections are optional. Skip one if it doesn't add value.
+- The opening flaw can be text. Skip its figure if it doesn't add value.
+
 The pull request that adds a lesson also marks it as published, since merging publishes it. In `PLAN.md`,
 update the status and the suggested next lesson. Update the lesson lists in `README.md` and on the home page
 too. Don't write "waiting for review" or leave this for a later pull request.

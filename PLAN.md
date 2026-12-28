@@ -23,14 +23,14 @@ other lessons should follow it. None of the others has been started.
 | Location      | This repository, separate from Flutter                                                                      |
 
 Every lesson goes in this order: the flaw, the idea in plain words, a demo, the details, an exercise, then
-Impeller. An exercise can lead with pipeline settings when that is what the lesson teaches. Lesson 1 has no
-flaw to open with, because nothing comes before it.
+Impeller. An exercise can lead with pipeline settings when that is what the lesson teaches. The flaw is
+optional, and can be text without a figure. Lesson 1 has none, because nothing comes before it.
 
 Every lesson:
 
 - extends one renderer, a mini Impeller, that grows through the whole course (lessons 1
   and 2 only have a small triangle of their own);
-- opens with a visible flaw left by an earlier lesson, then fixes it;
+- opens with a flaw left by an earlier lesson, then fixes it, unless that adds nothing;
 - has an interactive demo, a WGSL exercise and a "Where this lives in Impeller" link;
 - shows a video or image when WebGPU is unavailable.
 
