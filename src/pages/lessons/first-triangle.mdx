@@ -39,16 +39,23 @@ A GPU program has two halves:
    pipeline. This is slow, so it happens once.
 2. **Draw.** Record a list of commands and submit it. This is fast, and it happens again for every frame.
 
-It’s the same split as a `State` object in Flutter: `initState` creates what `build` then uses many times.
-
-Here is the whole program. Press **Play**, or go through it one step at a time. It draws two frames,
+Here is the whole program. You don’t need to understand every line yet: the sections after it go through
+the code piece by piece. For now, press **Play**, or go through it one step at a time. It draws two frames,
 so watch which half runs twice.
+
+<details>
+<summary>Reminder: what are a pipeline and a render pass?</summary>
+
+- A **pipeline** is the settings for drawing: which two shaders to run, and what to do with the results.
+- A **render pass** is a group of draws that go into the same image. Starting one can also clear the image.
+
+Lesson 1 explains these and a few more in <a href={words}>the words to know</a>.
+
+</details>
 
 <ProgramDemo />
 
-The commands follow the same path as in lesson 1. What’s new is the first half, and the actual code. The
-next sections go through it. If you need a reminder of what a pipeline or a render pass is, see{' '}
-<a href={words}>the words to know</a>.
+The commands follow the same path as in lesson 1. What’s new is the first half, and the actual code.
 
 ## Get hold of the GPU
 
@@ -61,8 +68,8 @@ An **adapter** stands for a GPU the browser can use. You can ask what it support
 A **device** is your own connection to that GPU. Nearly everything else is created from it: shaders,
 pipelines and lists of commands.
 
-Both calls return a promise, much like a Dart `Future`, so the code waits with `await`. If there is no
-GPU to use, `requestAdapter` returns `null`. A real app has to check for that. This page shows you
+Both calls return a promise, so the code waits with `await`. If there is no GPU to use, `requestAdapter`
+returns `null`. A real app has to check for that. This page shows you
 images instead.
 
 ## Connect it to the canvas
@@ -90,8 +97,15 @@ the GPU puts the numbers in the right order.
 const module = device.createShaderModule({ code: shader });
 ```
 
-`shader` is a string of WGSL. The device compiles it while your program runs. A string can hold more than
-one shader, and ours has both. You know the fragment shader already. This is the vertex shader:
+`shader` is a string of WGSL. The device compiles it while your program runs. One string can hold
+several shaders, and ours holds two:
+
+- A **fragment shader**, which returns the color of one pixel. In lesson 1, you edited one of these. This one
+  returns the same purple for every pixel.
+- A **vertex shader**, which returns the position of one corner. In lesson 1, the page had its own. Now you
+  need one too.
+
+Here is the vertex shader:
 
 ```wgsl
 @vertex
@@ -111,8 +125,12 @@ The GPU runs this three times. Each run gets a different `index`: 0, 1 or 2. (`u
 can’t be negative.) The shader looks up that corner in a list and returns its position. So the points are
 **hard-coded**: they are part of the shader’s text.
 
-The position has four numbers. The first two are x and y. Leave the others at 0 and 1 for now: the third is
-depth, which lesson 14 uses, and lesson 5 explains the fourth.
+The position has four numbers:
+
+- The first two are x and y.
+- The third is depth, which can decide what ends up in front. Lesson 14 uses it. Until then it’s 0.
+- The fourth is called w. The GPU divides the other three by it, which is how 3D scenes make distant things
+  look smaller. Dividing by 1 changes nothing, so we use 1. Lesson 5 comes back to it.
 
 ### Clip space
 
