@@ -1,5 +1,6 @@
 ---
 import GpuFigure from '../../components/GpuFigure.astro';
+import Stepper from '../../components/Stepper.astro';
 import type { ImageMetadata } from 'astro';
 import { SIZE, type ShapeName } from './shapes';
 
@@ -99,13 +100,7 @@ const legend = [
       </div>
     </div>
 
-    <div class="stepper">
-      <button type="button" data-previous>Back</button>
-      <input type="range" min="0" value="0" step="1" data-step aria-label="Step" />
-      <button type="button" data-next>Next</button>
-      <button type="button" data-play>Play</button>
-    </div>
-    <p class="status" data-status aria-live="polite"></p>
+    <Stepper />
     <p class="status" data-probe></p>
   </GpuFigure>
 </div>

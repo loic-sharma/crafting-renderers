@@ -1,0 +1,11 @@
+---
+// Steps through a figure one stage at a time. See `createStepper` in stepper.ts.
+---
+
+<div class="stepper">
+  <button type="button" data-previous>Back</button>
+  <input type="range" min="0" value="0" step="1" data-step aria-label="Step" />
+  <button type="button" data-next>Next</button>
+  <button type="button" data-play>Play</button>
+</div>
+<p class="status" data-status aria-live="polite"></p>

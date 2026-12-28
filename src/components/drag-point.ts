@@ -1,5 +1,4 @@
-import type { Point } from '../../renderer/path';
-import { SIZE } from './shapes';
+import type { Point } from '../renderer/path';
 
 export interface DragPoint {
   element: HTMLButtonElement;
@@ -7,25 +6,32 @@ export interface DragPoint {
   sync: () => void;
 }
 
-/** A dot that moves `point` by mouse, touch or arrow keys. */
+/** A dot that moves `point` by mouse, touch or arrow keys. The stage is `size` logical units wide. */
 export function createDragPoint(
   stage: HTMLElement,
   point: Point,
-  options: { label: string; className: string; describedBy: string; onMove: () => void },
+  options: {
+    size: number;
+    label: string;
+    className: string;
+    describedBy: string;
+    onMove: () => void;
+  },
 ): DragPoint {
+  const { size } = options;
   const element = document.createElement('button');
   element.type = 'button';
   element.className = `drag-point ${options.className}`;
   element.setAttribute('aria-describedby', options.describedBy);
 
   const sync = () => {
-    element.style.left = `${(point.x / SIZE) * 100}%`;
-    element.style.top = `${(point.y / SIZE) * 100}%`;
+    element.style.left = `${(point.x / size) * 100}%`;
+    element.style.top = `${(point.y / size) * 100}%`;
     element.setAttribute('aria-label', `${options.label}, x ${point.x}, y ${point.y}`);
   };
   const moveTo = (x: number, y: number) => {
-    point.x = Math.round(Math.min(Math.max(x, 0), SIZE));
-    point.y = Math.round(Math.min(Math.max(y, 0), SIZE));
+    point.x = Math.round(Math.min(Math.max(x, 0), size));
+    point.y = Math.round(Math.min(Math.max(y, 0), size));
     sync();
     options.onMove();
   };
@@ -35,8 +41,8 @@ export function createDragPoint(
   const toLogical = (event: PointerEvent): Point => {
     const box = stage.getBoundingClientRect();
     return {
-      x: ((event.clientX - box.left) / box.width) * SIZE,
-      y: ((event.clientY - box.top) / box.height) * SIZE,
+      x: ((event.clientX - box.left) / box.width) * size,
+      y: ((event.clientY - box.top) / box.height) * size,
     };
   };
   element.addEventListener('pointerdown', (event) => {

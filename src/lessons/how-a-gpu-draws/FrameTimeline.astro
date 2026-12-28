@@ -1,0 +1,89 @@
+---
+// Which frame each part of the system is working on. A refresh is two columns
+// wide, so that the raster thread and the GPU can take turns within one.
+const REFRESHES = [1, 2, 3];
+---
+
+<figure class="timeline">
+  <table>
+    <thead>
+      <tr>
+        <td></td>
+        {REFRESHES.map((n) => <th scope="col" colspan="2">Refresh {n}</th>)}
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">UI thread</th>
+        {REFRESHES.map((n) => <td colspan="2"><span class={`frame-${n}`}>Frame {n}</span></td>)}
+      </tr>
+      <tr>
+        <th scope="row">Raster thread</th>
+        <td colspan="2"></td>
+        <td><span class="frame-1">Frame 1</span></td>
+        <td></td>
+        <td><span class="frame-2">Frame 2</span></td>
+        <td></td>
+      </tr>
+      <tr>
+        <th scope="row">GPU</th>
+        <td colspan="2"></td>
+        <td></td>
+        <td><span class="frame-1">Frame 1</span></td>
+        <td></td>
+        <td><span class="frame-2">Frame 2</span></td>
+      </tr>
+    </tbody>
+  </table>
+  <figcaption>
+    Time runs from left to right. The raster thread starts frame 2 once the GPU has finished frame 1.
+  </figcaption>
+</figure>
+
+<style>
+  .timeline {
+    max-width: 680px;
+    margin: 2rem 0;
+  }
+  table {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+    font-size: 0.875rem;
+  }
+  th,
+  td {
+    padding: 0.35rem 0.15rem;
+    text-align: center;
+    vertical-align: middle;
+  }
+  tr > :first-child {
+    width: 18%;
+    text-align: left;
+  }
+  td span {
+    display: block;
+    padding: 0.4rem 0.1rem;
+    border-radius: 4px;
+    color: var(--ink);
+  }
+  .frame-1 {
+    background: #90c2ff;
+  }
+  .frame-2 {
+    background: #ffb585;
+  }
+  .frame-3 {
+    background: #a5dfc3;
+  }
+  @media (max-width: 480px) {
+    table {
+      font-size: 0.75rem;
+    }
+  }
+  figcaption {
+    margin-top: 0.75rem;
+    color: var(--muted);
+    font-size: 0.925rem;
+  }
+</style>

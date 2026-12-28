@@ -1,3 +1,5 @@
+import { createDragPoint } from '../../components/drag-point';
+import { createStepper } from '../../components/stepper';
 import { configureCanvas, fitCanvases, startFigure, type Gpu } from '../../gpu/figure';
 import {
   contains,
@@ -10,7 +12,6 @@ import {
 } from '../../renderer/path';
 import { Renderer } from '../../renderer/renderer';
 import { PURPLE } from './colors';
-import { createDragPoint } from './drag-point';
 import { reverse, SHAPES, SIZE, type ShapeName } from './shapes';
 
 /** "+1", "−1" or "0", with a real minus sign. */
@@ -31,24 +32,22 @@ function start(demo: HTMLElement, gpu: Gpu) {
   const stencilContext = configureCanvas(stencilCanvas, gpu);
   const colorContext = configureCanvas(colorCanvas, gpu);
 
-  const slider = find<HTMLInputElement>('[data-step]');
-  const previous = find<HTMLButtonElement>('[data-previous]');
-  const next = find<HTMLButtonElement>('[data-next]');
-  const play = find<HTMLButtonElement>('[data-play]');
   const flip = find<HTMLButtonElement>('[data-flip]');
-  const status = find<HTMLElement>('[data-status]');
   const editor = find<HTMLElement>('[data-editor]');
 
   let shape = demo.dataset.shape as ShapeName;
   let rule: FillRule = 'nonzero';
   let path: Path = [];
   let triangles: Triangle[] = [];
-  let step = 0;
-  let timer: number | undefined;
   const probe = { ...PROBE_START[shape] };
 
   // Step 0 is the cleared stencil, then one step per triangle, then the cover draw.
   const coverStep = () => triangles.length + 1;
+  const stepper = createStepper(demo, {
+    last: coverStep,
+    interval: () => Math.min(700, Math.max(80, 7000 / triangles.length)),
+    onStep: update,
+  });
 
   function draw() {
     renderer.render(
@@ -56,10 +55,10 @@ function start(demo: HTMLElement, gpu: Gpu) {
       SIZE,
       [
         {
-          triangles: triangles.slice(0, step),
+          triangles: triangles.slice(0, stepper.step),
           color: PURPLE,
           pipelines: rule,
-          cover: step === coverStep(),
+          cover: stepper.step === coverStep(),
         },
       ],
       stencilContext.getCurrentTexture(),
@@ -67,16 +66,16 @@ function start(demo: HTMLElement, gpu: Gpu) {
   }
 
   function describeStep(): string {
-    if (step === 0) return 'Start: every counter is 0 and nothing is painted.';
-    if (step === coverStep()) {
+    if (stepper.step === 0) return 'Start: every counter is 0 and nothing is painted.';
+    if (stepper.step === coverStep()) {
       return 'Paint: one rectangle colored every pixel that wasn’t 0, and set the counters back to 0.';
     }
-    const face = facing(triangles[step - 1]!);
+    const face = facing(triangles[stepper.step - 1]!);
     const direction = face > 0 ? 'counter-clockwise' : 'clockwise';
     const effect =
       rule === 'evenodd' ? 'it flips 0 and 1' : face > 0 ? 'it adds 1' : 'it subtracts 1';
     const detail = face === 0 ? 'has no area, so nothing changes' : `runs ${direction}, so ${effect}`;
-    return `Count: triangle ${step} of ${triangles.length} ${detail}.`;
+    return `Count: triangle ${stepper.step} of ${triangles.length} ${detail}.`;
   }
 
   function describeProbe(): string {
@@ -84,7 +83,7 @@ function start(demo: HTMLElement, gpu: Gpu) {
     // side. Points have whole coordinates, so a small uneven nudge avoids that.
     const sample = { x: probe.x + 0.0137, y: probe.y + 0.0071 };
     const hits = triangles
-      .slice(0, step)
+      .slice(0, stepper.step)
       .filter((t) => contains(t, sample))
       .map(facing);
     const sum = hits.reduce((a, b) => a + b, 0);
@@ -93,20 +92,15 @@ function start(demo: HTMLElement, gpu: Gpu) {
     if (hits.length === 0) history = 'no triangle has covered it yet, so its value is 0';
     else if (rule === 'nonzero') history = `0 ${hits.map(signed).join(' ')} = ${signed(value)}`;
     else history = `flipped ${hits.length === 1 ? 'once' : `${hits.length} times`}, so ${value}`;
-    if (step === coverStep()) {
+    if (stepper.step === coverStep()) {
       history += value === 0 ? '. Zero, so not painted' : '. Not zero, so painted, then reset to 0';
     }
     return `Pixel under the crosshair: ${history}.`;
   }
 
   function update() {
-    step = Math.min(step, coverStep());
-    slider.max = String(coverStep());
-    slider.value = String(step);
-    previous.disabled = step === 0;
-    next.disabled = step === coverStep();
-
-    const current = triangles[step - 1];
+    stepper.step = Math.min(stepper.step, coverStep());
+    const current = triangles[stepper.step - 1];
     const outline = toSvgPath(path);
     demo.querySelectorAll('[data-outline]').forEach((el) => el.setAttribute('d', outline));
     find('[data-triangle]').setAttribute(
@@ -114,21 +108,21 @@ function start(demo: HTMLElement, gpu: Gpu) {
       current ? `M${current.map((p) => `${p.x} ${p.y}`).join('L')}Z` : '',
     );
     find('[data-cross]').setAttribute('transform', `translate(${probe.x} ${probe.y})`);
-    status.textContent = describeStep();
-    slider.setAttribute('aria-valuetext', describeStep());
+    stepper.sync(describeStep());
     find('[data-probe]').textContent = describeProbe();
     draw();
   }
 
   /** Call after any change to `path`. Keeps the cover draw showing if it was showing. */
   function pathChanged() {
-    const covered = step === coverStep();
+    const covered = stepper.step === coverStep();
     triangles = fanTriangles(path);
-    if (covered) step = coverStep();
+    if (covered) stepper.step = coverStep();
     update();
   }
 
   const probePoint = createDragPoint(find('[data-stencil]').parentElement!, probe, {
+    size: SIZE,
     label: 'Crosshair',
     className: 'probe',
     describedBy: find('[data-hint]').id,
@@ -139,6 +133,7 @@ function start(demo: HTMLElement, gpu: Gpu) {
     editor.querySelectorAll('.drag-point').forEach((el) => el.remove());
     path.flat().forEach((anchor, i) =>
       createDragPoint(editor, anchor, {
+        size: SIZE,
         label: `Point ${i + 1}`,
         className: 'anchor',
         describedBy: find('[data-hint]').id,
@@ -155,46 +150,13 @@ function start(demo: HTMLElement, gpu: Gpu) {
     probePoint.sync();
     flip.hidden = shape !== 'donut';
     createPathPoints();
-    step = coverStep();
+    stepper.step = coverStep();
     update();
   }
-
-  function stop() {
-    clearInterval(timer);
-    timer = undefined;
-    play.textContent = 'Play';
-    status.setAttribute('aria-live', 'polite');
-  }
-
-  function goTo(value: number) {
-    stop();
-    step = Math.max(0, Math.min(value, coverStep()));
-    update();
-  }
-
-  previous.addEventListener('click', () => goTo(step - 1));
-  next.addEventListener('click', () => goTo(step + 1));
-  slider.addEventListener('input', () => goTo(slider.valueAsNumber));
-  play.addEventListener('click', () => {
-    if (timer !== undefined) return stop();
-    if (step === coverStep()) step = 0;
-    update();
-    play.textContent = 'Pause';
-    // Otherwise a screen reader would try to announce every triangle.
-    status.setAttribute('aria-live', 'off');
-    timer = window.setInterval(
-      () => {
-        step += 1;
-        if (step >= coverStep()) stop();
-        update();
-      },
-      Math.min(700, Math.max(80, 7000 / triangles.length)),
-    );
-  });
 
   demo.querySelectorAll<HTMLInputElement>('[data-shape-choice]').forEach((input) =>
     input.addEventListener('change', () => {
-      stop();
+      stepper.stop();
       load(input.value as ShapeName);
     }),
   );
@@ -210,7 +172,7 @@ function start(demo: HTMLElement, gpu: Gpu) {
     pathChanged();
   });
   find('[data-reset]').addEventListener('click', () => {
-    stop();
+    stepper.stop();
     load(shape);
   });
 

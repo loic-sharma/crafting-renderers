@@ -11,6 +11,7 @@ import Exercise from '../../lessons/stencil-then-cover/Exercise.astro';
 import FanFlaw from '../../lessons/stencil-then-cover/FanFlaw.astro';
 import SharedSpoke from '../../lessons/stencil-then-cover/SharedSpoke.astro';
 import StencilDemo from '../../lessons/stencil-then-cover/StencilDemo.astro';
+import { link } from '../../link';
 
 In Flutter you can hand `canvas.drawPath` any outline at all: a star, a letter, a scribble that
 crosses itself. A GPU can only fill triangles. Last lesson’s answer, the triangle fan, works for
@@ -24,14 +25,12 @@ them to count before we paint.
 <details>
 <summary>Background from lessons 1–11</summary>
 
-Those lessons aren’t written yet. This is what you need from them:
+<p>
+  Lesson 1 explains{' '}
+  <a href={link('lessons/how-a-gpu-draws/#the-words-to-know')}>shaders, pipelines, draw calls and render passes</a>.
+  Lessons 2–11 aren’t written yet. This is what you need from them:
+</p>
 
-- **Draw call.** A command that tells the GPU to draw a list of triangles.
-- **Pipeline.** The settings for a draw call: which shaders to run and what to do with the results.
-  It is fixed once created, so different settings need a different pipeline.
-- **Shader.** A small program that runs on the GPU. A _vertex shader_ places each triangle corner. A
-  _fragment shader_ picks the color of each covered pixel. WebGPU’s shader language is **WGSL**.
-- **Render pass.** A group of draw calls that share the same output images, called _attachments_.
 - **Flattening.** Replacing a curve with short straight lines, close enough that you can’t tell.
 - **Contour.** One closed outline. A path has one or more: a donut has two.
 - **Triangle fan.** Triangles that all share one corner. For a polygon with points 0, 1, 2, 3 and so

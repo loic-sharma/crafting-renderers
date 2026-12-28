@@ -1,15 +1,24 @@
 // Retakes the images shown when WebGPU isn't available, from the live figures.
-// Run `npm run dev` first, then `npm run capture-fallbacks`.
+// Run `npm run dev` first, then `npm run capture-fallbacks`. Add a lesson's name to retake
+// only its images: `npm run capture-fallbacks -- how-a-gpu-draws`.
 import { chromium } from '@playwright/test';
 import astroConfig from '../astro.config.mjs';
 import { SOFTWARE_WEBGPU_FLAGS } from './browser-flags.mjs';
 
-const OUTPUT = 'src/lessons/stencil-then-cover';
+const only = process.argv[2];
 const browser = await chromium.launch({ args: SOFTWARE_WEBGPU_FLAGS });
 const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 1000, height: 900 } });
 page.setDefaultTimeout(8000);
-await page.goto(`http://localhost:4321${astroConfig.base}/lessons/stencil-then-cover/`);
-await page.waitForSelector('[data-figure="exercise"][data-state="ready"]');
+let output;
+
+/** Opens a lesson, or returns false if only another one was asked for. */
+async function open(lesson) {
+  if (only && only !== lesson) return false;
+  output = `src/lessons/${lesson}`;
+  await page.goto(`http://localhost:4321${astroConfig.base}/lessons/${lesson}/`);
+  await page.waitForSelector('[data-figure="exercise"][data-state="ready"]');
+  return true;
+}
 
 /** Takes a picture of each stage, then lays them out in a grid with labels. */
 async function capture(name, columns, panels) {
@@ -30,45 +39,59 @@ async function capture(name, columns, panels) {
     main { display: grid; grid-template-columns: repeat(${columns}, 1fr); gap: 16px; padding: 16px }
     img { width: 100%; display: block } p { margin: 4px 0 0; text-align: center }
   </style><main>${cells.join('')}</main>`);
-  await sheet.locator('main').screenshot({ path: `${OUTPUT}/fallback-${name}.png` });
+  await sheet.locator('main').screenshot({ path: `${output}/fallback-${name}.png` });
   await sheet.close();
 }
 
 const figure = (name) => page.locator(`[data-figure="${name}"]`);
-
-await capture('flaw', 2, [
-  { stage: '[data-figure="flaw"] .stage >> nth=0' },
-  { stage: '[data-figure="flaw"] .stage >> nth=1' },
-]);
-
 const goTo = (name, step) => () => figure(name).getByRole('slider').fill(String(step));
 const stepCount = async (name) => Number(await figure(name).getByRole('slider').getAttribute('max'));
-const stencilOf = (name) => `[data-figure="${name}"] .stage >> nth=0`;
-const colorOf = (name) => `[data-figure="${name}"] .stage >> nth=1`;
-
-const starSteps = await stepCount('star');
-await capture('star', 2, [
-  { label: '1. The first triangle subtracts 1', prepare: goTo('star', 1), stage: stencilOf('star') },
-  { label: '2. The next ones add 1, and the spill cancels', prepare: goTo('star', 3), stage: stencilOf('star') },
-  { label: '3. Fan finished: only the star isn’t 0', prepare: goTo('star', starSteps - 1), stage: stencilOf('star') },
-  { label: '4. Paint where it isn’t 0', prepare: goTo('star', starSteps), stage: colorOf('star') },
-]);
-
-await figure('rules').getByRole('radio', { name: 'Loop' }).click();
-const loopSteps = await stepCount('rules');
-const chooseRule = (rule, step) => async () => {
-  await figure('rules').getByRole('radio', { name: rule }).click();
-  await goTo('rules', step)();
-};
-await capture('rules', 2, [
-  { label: 'Nonzero: the counts', prepare: chooseRule('Nonzero', loopSteps - 1), stage: stencilOf('rules') },
-  { label: 'Nonzero: painted', prepare: chooseRule('Nonzero', loopSteps), stage: colorOf('rules') },
-  { label: 'Even-odd: the counts', prepare: chooseRule('Even-odd', loopSteps - 1), stage: stencilOf('rules') },
-  { label: 'Even-odd: painted', prepare: chooseRule('Even-odd', loopSteps), stage: colorOf('rules') },
-]);
-
-await capture('exercise', 2, [
+const exercisePanels = [
   { label: 'Starting point', stage: '[data-figure="exercise"] .stage >> nth=0' },
   { label: 'Target', stage: '[data-figure="exercise"] .stage >> nth=1' },
-]);
+];
+
+if (await open('how-a-gpu-draws')) {
+  const stage = '[data-figure="frame"] .stage';
+  await capture('frame', 2, [
+    { label: '1. The vertex shader places the corners', prepare: goTo('frame', 6), stage },
+    { label: '2. The rasterizer finds the pixels', prepare: goTo('frame', 7), stage },
+    { label: '3. The fragment shader colors them', prepare: goTo('frame', 8), stage },
+    { label: '4. The image is shown', prepare: goTo('frame', 9), stage },
+  ]);
+  await capture('exercise', 2, exercisePanels);
+}
+
+if (await open('stencil-then-cover')) {
+  await capture('flaw', 2, [
+    { stage: '[data-figure="flaw"] .stage >> nth=0' },
+    { stage: '[data-figure="flaw"] .stage >> nth=1' },
+  ]);
+
+  const stencilOf = (name) => `[data-figure="${name}"] .stage >> nth=0`;
+  const colorOf = (name) => `[data-figure="${name}"] .stage >> nth=1`;
+
+  const starSteps = await stepCount('star');
+  await capture('star', 2, [
+    { label: '1. The first triangle subtracts 1', prepare: goTo('star', 1), stage: stencilOf('star') },
+    { label: '2. The next ones add 1, and the spill cancels', prepare: goTo('star', 3), stage: stencilOf('star') },
+    { label: '3. Fan finished: only the star isn’t 0', prepare: goTo('star', starSteps - 1), stage: stencilOf('star') },
+    { label: '4. Paint where it isn’t 0', prepare: goTo('star', starSteps), stage: colorOf('star') },
+  ]);
+
+  await figure('rules').getByRole('radio', { name: 'Loop' }).click();
+  const loopSteps = await stepCount('rules');
+  const chooseRule = (rule, step) => async () => {
+    await figure('rules').getByRole('radio', { name: rule }).click();
+    await goTo('rules', step)();
+  };
+  await capture('rules', 2, [
+    { label: 'Nonzero: the counts', prepare: chooseRule('Nonzero', loopSteps - 1), stage: stencilOf('rules') },
+    { label: 'Nonzero: painted', prepare: chooseRule('Nonzero', loopSteps), stage: colorOf('rules') },
+    { label: 'Even-odd: the counts', prepare: chooseRule('Even-odd', loopSteps - 1), stage: stencilOf('rules') },
+    { label: 'Even-odd: painted', prepare: chooseRule('Even-odd', loopSteps), stage: colorOf('rules') },
+  ]);
+
+  await capture('exercise', 2, exercisePanels);
+}
 await browser.close();

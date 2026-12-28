@@ -257,6 +257,9 @@ button:disabled {
   width: 100%;
   height: 100%;
 }
+.stage canvas.pixelated {
+  image-rendering: pixelated;
+}
 .stage svg {
   overflow: visible;
   pointer-events: none;

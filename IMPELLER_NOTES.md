@@ -13,6 +13,10 @@ stay valid. No Impeller code was run.
   excluded pixels, and later draws there fail the depth test until the clip's scope ends.
 - **Text is not SDF.** Glyphs are rasterized on the CPU into a bitmap atlas.
 - **Compute is unused** in the production 2D path, as far as a source search shows.
+- **The raster thread waits for the GPU, but not always for the last frame.** On Vulkan it waits for the
+  frame before last, since [two may be in flight](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/backend/vulkan/swapchain/khr/khr_swapchain_impl_vk.cc#L342-L357).
+  On Metal it waits in [`nextDrawable`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/backend/metal/surface_mtl.mm#L38-L42) for a free
+  image. Lesson 1 simplifies this; lesson 28 should explain it.
 - **Opaque draw reordering is not wired up.** `DrawOrderResolver` is referenced only by its own tests.
   Teach it as a general technique.
 

@@ -1,0 +1,121 @@
+---
+import GpuFigure from '../../components/GpuFigure.astro';
+import Stepper from '../../components/Stepper.astro';
+import fallback from './fallback-frame.png';
+import { CPU_STAGES, GPU_STAGES } from './stages';
+
+const groups = [
+  { title: 'CPU records commands', stages: CPU_STAGES, first: 1 },
+  { title: 'GPU runs them', stages: GPU_STAGES, first: 1 + CPU_STAGES.length },
+];
+---
+
+<GpuFigure
+  name="frame"
+  {fallback}
+  alt="Four stages of drawing a triangle on an image 16 pixels wide. The vertex shader places three corners. The rasterizer finds the pixels whose centers are inside. The fragment shader colors them purple. Then the finished image is shown, with jagged edges."
+>
+  <div class="pair">
+    <div class="stages">
+      {
+        groups.map(({ title, stages, first }) => (
+          <div>
+            <h3>{title}</h3>
+            <ol start={first}>
+              {stages.map(({ label, code, yours }, i) => (
+                <li data-stage={first + i}>
+                  {code ? <code>{label}</code> : label}
+                  {yours && <span class="yours">your code</span>}
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))
+      }
+    </div>
+    <div>
+      <h3>The image: <span data-visibility></span></h3>
+      <div class="stage" data-image>
+        <canvas width="16" height="16" class="pixelated" aria-hidden="true"></canvas>
+        <svg viewBox="0 0 400 400" aria-hidden="true">
+          <defs>
+            <pattern id="frame-grid" width="25" height="25" patternUnits="userSpaceOnUse">
+              <path d="M25 0V25H0" class="grid"></path>
+            </pattern>
+            <pattern id="frame-centers" width="25" height="25" patternUnits="userSpaceOnUse">
+              <circle cx="12.5" cy="12.5" r="2.5" class="center"></circle>
+            </pattern>
+          </defs>
+          <rect data-grid width="400" height="400" fill="url(#frame-grid)"></rect>
+          <rect data-centers width="400" height="400" fill="url(#frame-centers)"></rect>
+          <path data-outline class="outline"></path>
+        </svg>
+      </div>
+      <p class="hint" id="frame-hint">
+        From step 6, drag a corner, or focus it and press the arrow keys. Hold Shift for bigger
+        steps.
+      </p>
+    </div>
+  </div>
+  <Stepper />
+  <Fragment slot="caption">
+    One frame, slowed down. The image is only 16 pixels wide, so that you can see each one. A real GPU
+    draws it on your screen as you step.
+  </Fragment>
+</GpuFigure>
+
+<script>
+  import './frame-demo';
+</script>
+
+<style>
+  .stages {
+    display: grid;
+    gap: 1.25rem;
+    align-content: start;
+  }
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style-position: inside;
+  }
+  li {
+    margin: 0;
+    padding: 0.3rem 0.6rem;
+    border-left: 4px solid var(--line);
+    color: var(--muted);
+  }
+  li code {
+    background: none;
+    color: inherit;
+  }
+  li:global(.done) {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  li[aria-current] {
+    border-color: var(--accent);
+    background: var(--panel);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .yours {
+    float: right;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+  /* Browsers only apply `hidden` to HTML elements. */
+  svg [hidden] {
+    display: none;
+  }
+  .grid {
+    fill: none;
+    stroke: var(--ink);
+    stroke-opacity: 0.18;
+  }
+  .center {
+    fill: var(--ink);
+    fill-opacity: 0.55;
+  }
+</style>
