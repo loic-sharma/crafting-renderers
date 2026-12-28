@@ -1,0 +1,102 @@
+---
+import GpuFigure from '../../components/GpuFigure.astro';
+import Stepper from '../../components/Stepper.astro';
+import fallback from './fallback-program.png';
+import { PIXELS } from './pixels';
+import { callFrame, FRAME, SETUP } from './program';
+---
+
+<GpuFigure
+  name="program"
+  {fallback}
+  alt="Three images. After set-up the image is empty. After the first drawFrame it shows a purple triangle on light gray. After the second, the same triangle on yellow."
+>
+  <div class="layout">
+    <div class="listing" role="group" aria-label="The program" tabindex="0">
+      <div class="heading"><b>Set up</b><span data-setup-count></span></div>
+      {SETUP.map((code, i) => <pre data-part={1 + i}><code>{code}</code></pre>)}
+      <div class="heading"><b>Every frame</b><span data-frame-count></span></div>
+      <pre><code>{'function drawFrame(background) {'}</code></pre>
+      {FRAME.map((code, i) => <pre data-part={1 + SETUP.length + i}><code>{code}</code></pre>)}
+      <pre><code>{'}'}</code></pre>
+      <pre class="call" data-call="1"><code>{callFrame('gray')}</code></pre>
+      <pre data-call="2"><code>{callFrame('yellow')}</code></pre>
+    </div>
+    <div class="image">
+      <h3>The canvas</h3>
+      <div class="stage">
+        <canvas width={PIXELS} height={PIXELS} class="pixelated" aria-hidden="true"></canvas>
+      </div>
+    </div>
+  </div>
+  <Stepper />
+  <Fragment slot="caption">
+    The whole program, running in two parts. The image is {PIXELS} pixels wide, enlarged so that you can see
+    each one.
+  </Fragment>
+</GpuFigure>
+
+<script>
+  import './program-demo';
+</script>
+
+<style>
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+  .listing {
+    overflow-x: auto;
+    padding: 0.75rem 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  /* As wide as the longest line, so that highlights reach across it. */
+  .listing > * {
+    width: max-content;
+    min-width: 100%;
+  }
+  .heading {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.95rem;
+  }
+  .heading span {
+    color: var(--muted);
+  }
+  pre + .heading {
+    margin-top: 0.75rem;
+  }
+  pre {
+    margin: 0;
+    padding: 0.2rem 0.75rem;
+    border-left: 4px solid transparent;
+    font: 0.8125rem/1.5 var(--mono);
+  }
+  pre code {
+    padding: 0;
+    background: none;
+    font: inherit;
+  }
+  pre.call {
+    margin-top: 0.5rem;
+  }
+  pre.done {
+    border-color: var(--line);
+  }
+  pre.current {
+    border-color: var(--accent);
+    background: var(--panel);
+  }
+  @media (max-width: 720px) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .image {
+      order: -1;
+      width: 60%;
+    }
+  }
+</style>

@@ -21,7 +21,7 @@ too. Don't write "waiting for review" or leave this for a later pull request.
 
 ## Layout
 
-- `src/renderer/`: the mini Impeller. Every lesson after the first extends this one renderer.
+- `src/renderer/`: the mini Impeller. Every lesson after the second extends this one renderer.
 - `src/gpu/figure.ts`, `src/components/GpuFigure.astro`: starting a live figure, and its fallback image.
 - `src/components/ExerciseFigure.astro`, `src/editor/exercise.ts`: an exercise's editors, errors and verdict.
 - `src/components/Stepper.astro`, `stepper.ts`, `drag-point.ts`: step controls and draggable points.

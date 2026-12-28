@@ -8,6 +8,7 @@ description: Follow one triangle from a list of commands to pixels on screen, an
 import Exercise from '../../lessons/how-a-gpu-draws/Exercise.astro';
 import FrameDemo from '../../lessons/how-a-gpu-draws/FrameDemo.astro';
 import FrameTimeline from '../../lessons/how-a-gpu-draws/FrameTimeline.astro';
+import { link } from '../../link';
 
 When you call `canvas.drawRect` in Flutter, no pixel changes. The call is written down, and some
 milliseconds later a rectangle is on the screen. This course is about what happens in between. You’ll
@@ -206,7 +207,8 @@ OpenGL ES.
 
 ## Next: your first triangle
 
-You wrote one of the two shaders, and this page did the rest. In the next lesson you’ll write all of it: get
+You wrote one of the two shaders, and this page did the rest. In the next lesson,
+<a href={link('lessons/first-triangle/')}>First triangle</a>, you’ll write all of it: get
 hold of the GPU, create the pipeline, record the commands and submit them.
 
 Also look at the triangle’s edges. They are jagged, because each pixel is either in or out. We’ll live

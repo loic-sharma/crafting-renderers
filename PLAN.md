@@ -3,7 +3,7 @@
 A public, interactive course that teaches GPU graphics for UI renderers, using WebGPU only and
 Flutter's Impeller as the case study.
 
-**Status:** lessons 1, how a GPU draws, and 12, stencil-then-cover, are published at
+**Status:** lessons 1, how a GPU draws, 2, first triangle, and 12, stencil-then-cover, are published at
 https://loic-sharma.github.io/crafting-renderers/. The course owner has approved lesson 12's format, and the
 other lessons should follow it. None of the others has been started.
 
@@ -28,8 +28,8 @@ flaw to open with, because nothing comes before it.
 
 Every lesson:
 
-- extends one renderer, a mini Impeller, that grows through the whole course (lesson 1 only has a small
-  triangle of its own);
+- extends one renderer, a mini Impeller, that grows through the whole course (lessons 1
+  and 2 only have a small triangle of their own);
 - opens with a visible flaw left by an earlier lesson, then fixes it;
 - has an interactive demo, a WGSL exercise and a "Where this lives in Impeller" link;
 - shows a video or image when WebGPU is unavailable.
@@ -136,19 +136,21 @@ Linux and Android.
 
 ## Open items
 
-- **Next lesson:** don't start one until the course owner asks. Lesson 2 is the suggested next one. Lesson 1
-  promises that it covers getting hold of the GPU, creating the pipeline, and recording and submitting
-  commands.
-- **Browsers:** lesson 12 works well in Safari on iOS, says the course owner. Still open both lessons in Firefox,
+- **Next lesson:** don't start one until the course owner asks. Lesson 3 is the suggested next one. Lesson 2
+  ends on the flaw it fixes: the corners are part of the shader, so moving one means a new pipeline. It
+  promises points in memory and a color for each corner. Lesson 2's program is the reader's own, in
+  `src/lessons/first-triangle/program.ts`, since the shared renderer already reads its points from a buffer.
+- **Browsers:** lesson 12 works well in Safari on iOS, says the course owner. Still open every lesson in Firefox,
   desktop Safari and on Android. In Safari, check that the cursor lines up
   with the letters in the exercise's editors, since the colored text is a separate copy behind them. In
-  lesson 1, check that the enlarged pixels are crisp squares, on iOS too.
+  lesson 1, check that the enlarged pixels are crisp squares, on iOS too. In lesson 2, check that a typing
+  mistake in the program shows its line number.
 - **Security warnings:** `npm audit` reports 6 (2 high), all through Astro's dependencies. The only fix it
   offers is an older major version of Astro. The published site is static files, so these affect building
   it, not its readers. Check again when Astro updates.
 - **Branch rule:** pull requests with failing checks can still be merged, though they won't be published.
   A rule on `main` that requires `build` and `test` would stop that.
-- **Lesson 12's background notes:** they stand in for lessons 2–11. Replace them with links as those lessons
+- **Lesson 12's background notes:** they stand in for lessons 3–11. Replace them with links as those lessons
   are written.
 - **Public name:** undecided. Ask the course owner when it matters.
 

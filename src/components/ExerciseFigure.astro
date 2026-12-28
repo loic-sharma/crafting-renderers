@@ -10,13 +10,15 @@ interface Props {
   alt: string;
   /** Gives the canvases this many pixels, enlarged so that each one shows. */
   pixels?: number;
+  /** Keeps the pictures small and in view beside long code. */
+  compact?: boolean;
 }
-const { editors, fallback, alt, pixels } = Astro.props;
+const { editors, fallback, alt, pixels, compact = false } = Astro.props;
 const canvas = { width: pixels, height: pixels, class: pixels ? 'pixelated' : undefined };
 ---
 
 <GpuFigure name="exercise" {fallback} {alt}>
-  <div class="workspace">
+  <div class:list={['workspace', { compact }]}>
     <div class="editors">
       {
         editors.map(({ id, label, source }) => (
@@ -163,6 +165,18 @@ const canvas = { width: pixels, height: pixels, class: pixels ? 'pixelated' : un
     gap: 1rem;
     align-content: start;
   }
+  .compact {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+  }
+  .compact .results {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+    grid-template-columns: 1fr 1fr;
+  }
+  .compact .results .status {
+    grid-column: 1 / -1;
+  }
   .errors {
     margin: 1rem 0 0;
     padding: 0.75rem 1rem;
@@ -178,6 +192,9 @@ const canvas = { width: pixels, height: pixels, class: pixels ? 'pixelated' : un
   @media (max-width: 720px) {
     .workspace {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .compact .results {
+      position: static;
     }
     .results {
       order: -1;
