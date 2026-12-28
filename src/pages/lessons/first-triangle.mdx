@@ -44,6 +44,7 @@ Lesson 1 explains these and a few more in <a href={words}>the words to know</a>.
 <ProgramDemo />
 
 The commands follow the same path as in lesson 1. What’s new is the first half, and the actual code.
+Let’s break it down, step by step.
 
 ## Get hold of the GPU
 
@@ -57,8 +58,7 @@ A **device** is your own connection to that GPU. Nearly everything else is creat
 pipelines and lists of commands.
 
 Both calls return a promise, so the code waits with `await`. If there is no GPU to use, `requestAdapter`
-returns `null`. A real app has to check for that. This page shows you
-images instead.
+returns `null`. A real app has to check for that.
 
 ## Connect it to the canvas
 
@@ -72,8 +72,8 @@ A canvas doesn’t have one fixed image. For each frame, `context.getCurrentText
 draw into, and the browser puts it on screen once your code is done. A **texture** is the GPU’s word for
 an image.
 
-If you’ve worked on an embedder, this is a **swapchain**: a small set of images that take turns, one on
-screen while the next is drawn. WebGPU hides the rest of it, so there is no call to show the image.
+You might also hear the term **swapchain**: a small set of images that take turns, one on screen while the
+next is drawn. WebGPU manages it for you, so there is no call to show the image.
 
 The **format** says how a pixel is stored. The preferred one is either `rgba8unorm` or `bgra8unorm`. Both
 store four numbers of 8 bits each, in a different order. You still write red first in your shaders, and
@@ -109,14 +109,16 @@ fn vertexMain(
 }
 ```
 
-The GPU runs this three times. Each run gets a different `index`: 0, 1 or 2. (`u32` is a whole number that
-can’t be negative.) The shader looks up that corner in a list and returns its position. So the points are
-**hard-coded**: they are part of the shader’s text.
+Our program calls `pass.draw(3)`, which asks for 3 corners. So the GPU runs this shader three times, once for
+each corner. Each run gets a different `index`: 0, 1 or 2. (`u32` is a whole number that can’t be negative.)
+The shader looks up that corner in a list and returns its position. So the points are **hard-coded**: they
+are part of the shader’s text.
 
 The position has four numbers:
 
 - The first two are x and y.
-- The third is depth, which can decide what ends up in front. Lesson 14 uses it. Until then it’s 0.
+- The third is depth, which can decide what ends up in front. For now, we’ll use 0. We’ll revisit this in
+  lesson 14.
 - The fourth is called w. The GPU divides the other three by it, which is how 3D scenes make distant things
   look smaller. Dividing by 1 changes nothing, so we use 1. Lesson 5 comes back to it.
 
@@ -199,7 +201,8 @@ the vertex shader for 3 corners. `pass.end()` closes the pass.
 `encoder.finish()` turns the list into a **command buffer**, which can’t be changed any more. `submit` puts
 it in the queue. Until that line, the GPU has heard nothing about this frame.
 
-An encoder is used up once it’s finished, so each frame makes a new one. The pipeline stays the same.
+An encoder is used up once it’s finished, so each frame makes a new one. The pipeline stays the same
+across frames.
 
 <details>
 <summary>What calls drawFrame?</summary>
