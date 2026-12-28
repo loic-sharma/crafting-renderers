@@ -18,17 +18,12 @@ adds to one of the steps you’ll see here.
 
 ## The idea: one small program, many pixels
 
-A phone screen of 1080 × 2400 has about 2.6 million pixels. At 120 frames per second, that is 311 million
-pixels to color every second. A UI also paints many of them several times: a background, a card, a
-button, some text.
+A phone screen has millions of pixels, and each one needs a color in every frame. A **CPU** has a few fast,
+flexible cores. If they colored the pixels one at a time, there would be little time left to run your app.
 
-A **CPU** has a few cores, and each one is fast and flexible. But a 3 GHz core that colored those pixels
-one at a time would have about 10 clock cycles for each, before painting anything twice. That leaves no
-time to run your app.
-
-The pixels of one shape have something in common, though. The same few steps find the color of every one
-of them, and no pixel has to wait for another. A **GPU** is built for that kind of work. You give it one
-small program, and it runs the program for a great many pixels at the same time.
+But the pixels of one shape have something in common. The same few steps find the color of every one of
+them, and no pixel has to wait for another. A **GPU** is built for that kind of work. You give it one small
+program, and it runs the program for a great many pixels at the same time.
 
 That changes how you write the code. You don’t write a loop over the pixels. You write what happens for
 _one_ pixel, and the GPU decides which pixels to run it for. Such a program is called a **shader**.
@@ -43,11 +38,8 @@ Press **Play**, or go through it one step at a time. Watch the image while the C
 
 <FrameDemo />
 
-The image stays empty until the CPU submits the list. Even `draw(3)` only adds a line to it. You know
-this pattern: a Flutter `Canvas` with a `PictureRecorder` also records, and draws nothing itself.
-
-Now go to step 9 and drag the corners. A bigger triangle needs more fragment shader runs, but always
-3 vertex shader runs.
+The image stays empty until the CPU submits the list of commands. Even `draw(3)` only adds a command. You
+know this pattern: a Flutter `Canvas` with a `PictureRecorder` also records, and draws nothing itself.
 
 ## The path through the GPU
 
@@ -101,27 +93,28 @@ These come up in every lesson:
 
 ## Several frames at once
 
-Because the CPU doesn’t wait for the GPU, each part of the system can be busy with a different frame.
-Flutter has three parts that hand work along:
+The next frame can start before the last one is finished. Flutter has three parts that hand work along:
 
 1. The **UI thread** runs your Dart code: build, layout and paint. Paint records drawing commands into a
    _display list_.
 2. The **raster thread** runs Impeller. It turns the display list into GPU commands and submits them.
 3. The **GPU** runs those commands.
 
-Here is a busy app, where each part needs nearly a whole **refresh**, the time the screen shows one image:
+A screen shows a new image at a steady rate, and the time between two images is called a **refresh**. Here
+is an app that keeps up:
 
 <FrameTimeline />
 
-At 60 refreshes per second each one lasts 16.7 ms, and at 120 it lasts 8.3 ms. Sharing the work this way
-gives _each part_ that long, instead of one refresh for everything.
+While the raster thread and the GPU draw frame 1, the UI thread is already building frame 2. So the UI
+thread gets a whole refresh for its work, and the raster thread and the GPU share another. At 60 refreshes
+per second each one lasts 16.7 ms, and at 120 it lasts 8.3 ms.
 
-It has a price. In the picture, frame 1 only appears in refresh 4, so what you see is a little out of
-date. When the parts are quick, several fit in one refresh and the delay shrinks. If any one part keeps
-taking longer than a refresh, frames arrive late. That is **jank**, whichever part caused it.
+The raster thread doesn’t run far ahead of the GPU. Before it starts a frame, it waits for the GPU to catch
+up. So a slow GPU holds up the raster thread too, and frames arrive late. That is **jank**, and slow Dart
+code or a slow raster thread can cause it as well.
 
 It also explains a rule you’ll meet again: avoid asking the GPU for an answer in the middle of a
-frame. The CPU would have to stop until the GPU has caught up, and the overlap would be gone.
+frame. The CPU would have to stop and wait for it, and that time is lost.
 
 ## Your turn
 
@@ -186,9 +179,8 @@ doesn’t run there. A fragment shader chooses a color, not a place. Only the co
 
 ## What it costs
 
-Look at the demo’s last step again. The triangle took 3 vertex shader runs and many times more fragment
-shader runs, on an image only 16 pixels wide. On a phone, a rectangle that fills the screen has 4 corners
-and 2.6 million pixels.
+A rectangle that fills a phone screen has 4 corners but millions of pixels. The vertex shader runs a few
+times, and the fragment shader runs for every pixel.
 
 So in a UI, where shapes are few and large, the cost is mostly in the pixels. An extra line in a fragment
 shader can run millions of times per frame. So can the shader of an extra full-screen layer, even if
