@@ -10,6 +10,15 @@
 - Flutter is read-only reference material. Pin source links to the commit in `IMPELLER_NOTES.md`.
 - Write original WGSL. If you adapt code, keep its license notice.
 
+## Writing lessons
+
+Check claims about Flutter against the pinned source, including the course owner's. If they differ, say so
+and write only what holds either way.
+
+The pull request that adds a lesson also marks it as published, since merging publishes it. In `PLAN.md`,
+update the status and the suggested next lesson. Update the lesson lists in `README.md` and on the home page
+too. Don't write "waiting for review" or leave this for a later pull request.
+
 ## Layout
 
 - `src/renderer/`: the mini Impeller. Every lesson after the first extends this one renderer.
@@ -39,11 +48,17 @@ Testing notes:
   other pixel must match, so look into even a single wrong one.
 - Draw the Canvas 2D reference with `willReadFrequently: true`, which keeps it on the CPU. Drawn on the GPU
   here, it had faint seams inside shapes.
+- A GPU rounds corners to a fraction of a pixel, 1/16 in the software GPU here. Without antialiasing, a
+  pixel center closer than that to an edge can go either way.
 - When a test guards against a bug, check that it fails with the bug in place.
 - Passing tests don't show that a figure teaches its point. Look at screenshots in light and dark mode and
   at phone width.
-- After changing a figure, retake its fallback image. See the README.
-- After publishing, open the live site and check that every figure starts and nothing is missing.
+- After changing a figure, retake its fallback image, for that lesson only. See the README. Lesson 12's
+  exercise image can come out shifted by a pixel with nothing changed. Restore it then.
+- `hidden` does nothing on SVG elements unless the CSS says so.
+- After publishing, open the live site and check that every figure starts and nothing is missing. First
+  check on GitHub that the pull request is merged and the run on `main` has finished. On a pull request,
+  `deploy` is always skipped.
 
 The stencil view's colors are in both `src/renderer/shaders/stencil-view.wgsl` and
 `src/styles/global.css`. Change them together.

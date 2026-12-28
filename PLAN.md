@@ -3,10 +3,9 @@
 A public, interactive course that teaches GPU graphics for UI renderers, using WebGPU only and
 Flutter's Impeller as the case study.
 
-**Status:** lesson 12, stencil-then-cover, is published at
-https://loic-sharma.github.io/crafting-renderers/, and the course owner has approved its format. The other
-lessons should follow it. Lesson 1, how a GPU draws, is written and waiting for the course owner's review.
-None of the others has been started.
+**Status:** lessons 1, how a GPU draws, and 12, stencil-then-cover, are published at
+https://loic-sharma.github.io/crafting-renderers/. The course owner has approved lesson 12's format, and the
+other lessons should follow it. None of the others has been started.
 
 ## Approved decisions
 
@@ -142,7 +141,8 @@ Linux and Android.
   commands.
 - **Browsers:** lesson 12 works well in Safari on iOS, says the course owner. Still open both lessons in Firefox,
   desktop Safari and on Android. In Safari, check that the cursor lines up
-  with the letters in the exercise's editors, since the colored text is a separate copy behind them.
+  with the letters in the exercise's editors, since the colored text is a separate copy behind them. In
+  lesson 1, check that the enlarged pixels are crisp squares, on iOS too.
 - **Security warnings:** `npm audit` reports 6 (2 high), all through Astro's dependencies. The only fix it
   offers is an older major version of Astro. The published site is static files, so these affect building
   it, not its readers. Check again when Astro updates.
