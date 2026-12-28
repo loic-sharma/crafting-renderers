@@ -1,0 +1,29 @@
+---
+import ExerciseFigure from '../../components/ExerciseFigure.astro';
+import fallback from './fallback-exercise.png';
+import { PIXELS } from './pixels';
+import { STARTER_PROGRAM, STARTER_WGSL } from './program';
+
+const editors = [
+  { id: 'program', label: 'Program (JavaScript)', source: STARTER_PROGRAM },
+  { id: 'wgsl', label: 'Shaders (WGSL)', source: STARTER_WGSL },
+];
+---
+
+<ExerciseFigure
+  {editors}
+  {fallback}
+  pixels={PIXELS}
+  compact
+  alt="Left, the starting point: a black image. Right, the target: a purple triangle that fills the lower left half of a light gray image."
+>
+  <Fragment slot="caption">
+    The page gives your program two things: <code>canvas</code>, 80 pixels wide, and <code>shader</code>,
+    the text in the second editor. Everything runs again as you type. If your code has a mistake, the last
+    working picture stays up.
+  </Fragment>
+</ExerciseFigure>
+
+<script>
+  import './exercise';
+</script>

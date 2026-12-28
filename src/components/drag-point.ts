@@ -13,12 +13,14 @@ export function createDragPoint(
   options: {
     size: number;
     label: string;
+    /** Where the point is, for screen readers. Logical units unless given. */
+    describe?: (point: Point) => string;
     className: string;
     describedBy: string;
     onMove: () => void;
   },
 ): DragPoint {
-  const { size } = options;
+  const { size, describe = ({ x, y }) => `x ${x}, y ${y}` } = options;
   const element = document.createElement('button');
   element.type = 'button';
   element.className = `drag-point ${options.className}`;
@@ -27,7 +29,7 @@ export function createDragPoint(
   const sync = () => {
     element.style.left = `${(point.x / size) * 100}%`;
     element.style.top = `${(point.y / size) * 100}%`;
-    element.setAttribute('aria-label', `${options.label}, x ${point.x}, y ${point.y}`);
+    element.setAttribute('aria-label', `${options.label}, ${describe(point)}`);
   };
   const moveTo = (x: number, y: number) => {
     point.x = Math.round(Math.min(Math.max(x, 0), size));

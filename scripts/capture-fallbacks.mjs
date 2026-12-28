@@ -20,8 +20,8 @@ async function open(lesson) {
   return true;
 }
 
-/** Takes a picture of each stage, then lays them out in a grid with labels. */
-async function capture(name, columns, panels) {
+/** Takes a picture of each stage, then lays them out in a grid with labels, and borders if asked. */
+async function capture(name, columns, panels, borders = false) {
   const cells = [];
   for (const { label, prepare, stage } of panels) {
     await prepare?.();
@@ -37,7 +37,7 @@ async function capture(name, columns, panels) {
   await sheet.setContent(`<style>
     body { margin: 0; background: #fff; color: #1b1f26; font: 17px/1.4 system-ui, sans-serif }
     main { display: grid; grid-template-columns: repeat(${columns}, 1fr); gap: 16px; padding: 16px }
-    img { width: 100%; display: block } p { margin: 4px 0 0; text-align: center }
+    img { width: 100%; display: block; ${borders ? 'border: 1px solid #d5dae1' : ''} } p { margin: 4px 0 0; text-align: center }
   </style><main>${cells.join('')}</main>`);
   await sheet.locator('main').screenshot({ path: `${output}/fallback-${name}.png` });
   await sheet.close();
@@ -59,6 +59,17 @@ if (await open('how-a-gpu-draws')) {
     { label: '3. The fragment shader colors them', prepare: goTo('frame', 8), stage },
     { label: '4. The image is shown', prepare: goTo('frame', 9), stage },
   ]);
+  await capture('exercise', 2, exercisePanels);
+}
+
+if (await open('first-triangle')) {
+  const stage = '[data-figure="program"] .stage';
+  await capture('program', 3, [
+    { label: '1. Set up: nothing drawn', prepare: goTo('program', 4), stage },
+    { label: '2. Frame 1', prepare: goTo('program', 7), stage },
+    { label: '3. Frame 2', prepare: goTo('program', 10), stage },
+  ], true);
+  await capture('clip', 1, [{ stage: '[data-figure="clip"] .stage' }]);
   await capture('exercise', 2, exercisePanels);
 }
 
