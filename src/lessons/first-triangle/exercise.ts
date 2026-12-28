@@ -1,9 +1,9 @@
 import { compileShader, createExercise } from '../../editor/exercise';
+import { runProgram } from '../../editor/run-program';
 import { startFigure, type Gpu } from '../../gpu/figure';
 import { hintFor } from './hint';
 import { PIXELS } from './pixels';
 import { PROGRAM, STARTER_PROGRAM, STARTER_WGSL, TARGET_WGSL } from './program';
-import { runProgram } from './run-program';
 
 const root = document.querySelector<HTMLElement>('[data-figure="exercise"]')!;
 const show = (selector: string, picture: ImageData) =>

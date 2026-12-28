@@ -1,7 +1,7 @@
 # GPU graphics for UI engineers
 
 An interactive course on how UI renderers draw, using WebGPU, with Flutter's Impeller as the case
-study. Lessons 1, 2 and 12 are written so far. See [PLAN.md](PLAN.md) for the rest.
+study. Lessons 1, 2, 3 and 12 are written so far. See [PLAN.md](PLAN.md) for the rest.
 
 ```sh
 npm install

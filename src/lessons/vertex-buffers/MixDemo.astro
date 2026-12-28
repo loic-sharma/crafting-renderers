@@ -1,0 +1,119 @@
+---
+import GpuFigure from '../../components/GpuFigure.astro';
+import { CORNERS } from './corners';
+import fallback from './fallback-mix.png';
+---
+
+<GpuFigure
+  name="mix"
+  {fallback}
+  alt="The triangle with a point inside it, and lines from the point to each corner. Beside it, the share of each corner’s color at that point. The nearest corner has the largest share."
+>
+  <div class="pair">
+    <div>
+      <h3>The triangle</h3>
+      <div class="stage">
+        <canvas aria-hidden="true"></canvas>
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <path data-spokes class="halo"></path>
+          <path data-spokes class="outline"></path>
+        </svg>
+      </div>
+      <p class="hint" id="mix-hint">
+        Drag the point, or focus it and press the arrow keys. Hold Shift for bigger steps.
+      </p>
+    </div>
+    <div>
+      <h3>The color at the point</h3>
+      <table>
+        <tbody>
+          {
+            CORNERS.map(({ name, color }, i) => (
+              <tr>
+                <th scope="row">
+                  Corner {i}, {name}
+                </th>
+                <td>
+                  <span class="track">
+                    <span
+                      class="bar-fill"
+                      data-bar
+                      style={`background: rgb(${color.map((v) => Number(v) * 255).join(' ')})`}
+                    />
+                  </span>
+                </td>
+                <td data-share />
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+      <div class="result">
+        <span class="swatch" data-swatch></span>
+        <p class="status" data-mix role="status"></p>
+      </div>
+    </div>
+  </div>
+  <Fragment slot="caption">
+    The GPU does this for every pixel the triangle covers. The fragment shader gets the result.
+  </Fragment>
+</GpuFigure>
+
+<script>
+  import './mix-demo';
+</script>
+
+<style>
+  .halo {
+    fill: none;
+    stroke: var(--paper);
+    stroke-width: 5;
+    stroke-opacity: 0.75;
+    vector-effect: non-scaling-stroke;
+  }
+  table {
+    display: table;
+    width: 100%;
+  }
+  th {
+    width: 9.5rem;
+    font-weight: 400;
+  }
+  th,
+  td {
+    vertical-align: middle;
+  }
+  td:last-child {
+    width: 3.5rem;
+    padding-right: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .track {
+    display: block;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--panel);
+  }
+  .bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+  }
+  .result {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin-top: 1rem;
+  }
+  .result .status {
+    margin: 0;
+  }
+  .swatch {
+    flex: none;
+    width: 3rem;
+    height: 3rem;
+    border: 1px solid var(--control-line);
+    border-radius: 6px;
+  }
+</style>

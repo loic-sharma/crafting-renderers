@@ -27,7 +27,7 @@ async function capture(name, columns, panels, borders = false) {
     await prepare?.();
     await page.waitForTimeout(500);
     const png = await page.locator(stage).screenshot({
-      style: '.drag-point, .cross { visibility: hidden } .stage { border-color: transparent !important }',
+      style: '.drag-point, .cross, .pair :is(.hint, .colors, [data-count]) { visibility: hidden } .stage { border-color: transparent !important }',
     });
     cells.push(
       `<div><img src="data:image/png;base64,${png.toString('base64')}">${label ? `<p>${label}</p>` : ''}</div>`,
@@ -70,6 +70,13 @@ if (await open('first-triangle')) {
     { label: '3. Frame 2', prepare: goTo('program', 10), stage },
   ], true);
   await capture('clip', 1, [{ stage: '[data-figure="clip"] .stage' }]);
+  await capture('exercise', 2, exercisePanels);
+}
+
+if (await open('vertex-buffers')) {
+  // The table and the bars are half of what these two show.
+  await capture('buffer', 1, [{ stage: '[data-figure="buffer"] .pair' }]);
+  await capture('mix', 1, [{ stage: '[data-figure="mix"] .pair' }]);
   await capture('exercise', 2, exercisePanels);
 }
 

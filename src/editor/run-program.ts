@@ -1,4 +1,4 @@
-import { Problems } from '../../editor/exercise';
+import { Problems } from './exercise';
 
 type Program = (
   navigator: { gpu: object },

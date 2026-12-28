@@ -1,0 +1,424 @@
+---
+layout: ../../layouts/Lesson.astro
+number: 3
+title: Vertex buffers
+description: Move points and colors out of the shader and into memory, and let the GPU mix the colors in between.
+---
+
+import BufferDemo from '../../lessons/vertex-buffers/BufferDemo.astro';
+import Exercise from '../../lessons/vertex-buffers/Exercise.astro';
+import MixDemo from '../../lessons/vertex-buffers/MixDemo.astro';
+import { link } from '../../link';
+
+export const second = link('lessons/first-triangle/');
+
+In <a href={second}>the last lesson’s program</a>, the triangle’s corners were part of the shader’s text. To
+move one, you had to write a new shader, compile it and create a new pipeline. That is slow, and a scrolling
+list moves every corner in every frame.
+
+It’s like a Flutter widget with its text typed into the `build` method. The fix is the same too: keep the
+code, and pass in what changes.
+
+## The idea: the points are data
+
+We put the corners in a list of numbers and copy that list into memory that the GPU can read. Such a piece of
+memory is called a **buffer**. A **vertex buffer** holds what the vertex shader needs to know about each
+corner. That can be more than a position: ours gets a color as well.
+
+The shader no longer contains any points. It says “give me a position and a color”, and the GPU reads them
+from the buffer. To move a corner, you replace two numbers.
+
+Drag a corner, or pick another color for it. Watch which numbers change, and that there is still only one
+pipeline:
+
+<BufferDemo />
+
+You gave three colors, but the triangle has thousands. The GPU made up the rest. We’ll get to that after the
+code, which has four parts: fill the buffer, describe it, read it, and use it in a draw.
+
+## Fill the buffer
+
+Let’s start with positions only, using the same clip space as before. Here they are as a plain list:
+
+```js
+const vertices = new Float32Array([
+  // x, y
+  0.0, 0.8,
+  -0.8, -0.8,
+  0.8, -0.8,
+]);
+```
+
+A `Float32Array` is JavaScript’s version of Dart’s `Float32List`: numbers of 32 bits each, side by side in
+memory. A **byte** is 8 bits, so each number takes 4 bytes. That is the format the GPU will read, with nothing
+in between. The line breaks are only for us. In memory it’s six numbers in a row.
+
+This list belongs to the CPU, so we ask for memory on the GPU’s side and copy the list into it:
+
+```js
+const buffer = device.createBuffer({
+  size: vertices.byteLength,
+  usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+});
+device.queue.writeBuffer(buffer, 0, vertices);
+```
+
+- `size` is in bytes. `byteLength` is 24 here: six numbers of 4 bytes.
+- `usage` says what you’ll do with the buffer, so that the browser and the driver can choose suitable memory.
+  `VERTEX` means that draws read corners from it. `COPY_DST` means that you may copy into it: it’s the
+  _destination_ of a copy. The `|` combines the two.
+- `writeBuffer` makes the copy. The 0 is where in the buffer to start, in bytes.
+
+## Describe it
+
+To the GPU, a buffer is only bytes. It doesn’t know that the first two numbers belong together, or that they
+are a position. So we write that down:
+
+```js
+const cornerLayout = {
+  arrayStride: 8,
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: "float32x2" },
+  ],
+};
+```
+
+- `arrayStride` is the distance from the start of one corner to the start of the next, in bytes. Two numbers
+  are 8 bytes.
+- An **attribute** is one piece of information about a corner. For now there is one, the position.
+- `format` is how the attribute is stored. `"float32x2"` is two 32-bit numbers.
+- `offset` is where the attribute starts within its corner, in bytes.
+- `shaderLocation` is a number that you choose. The shader uses the same number to ask for this attribute.
+
+Then we give it to the pipeline, with a new setting under `vertex`:
+
+```js
+const pipeline = device.createRenderPipeline({
+  layout: "auto",
+  vertex: { module, buffers: [cornerLayout] },
+  fragment: { module, targets: [{ format }] },
+});
+```
+
+The pipeline knows the _layout_ of the numbers, not the numbers themselves. That’s why one pipeline can draw
+any triangle.
+
+(The other `layout`, the one set to `"auto"`, is about something else. Lesson 4 gets to it.)
+
+## Read it in the shader
+
+The vertex shader used to take an `index` and look up a corner in its own list. Now it takes the position
+itself:
+
+```wgsl
+@vertex
+fn vertexMain(
+  @location(0) position: vec2f,
+) -> @builtin(position) vec4f {
+  return vec4f(position, 0.0, 1.0);
+}
+```
+
+`@location(0)` is the `shaderLocation: 0` from the pipeline. `vec4f(position, 0.0, 1.0)` is a short way to
+write x, y, 0 and 1.
+
+There’s no code that reads the buffer. The GPU does that before it runs the shader: for corner 1, it skips one
+stride, reads two numbers, and passes them in as `position`.
+
+## Use it in a draw
+
+The last part is one new command. It says which buffer the next draws read from:
+
+```js
+pass.setPipeline(pipeline);
+pass.setVertexBuffer(0, buffer);
+pass.draw(3);
+```
+
+The 0 is a _slot_. `buffers` in the pipeline is a list, because corners can come from several buffers at once.
+We have one, so it’s number 0.
+
+Like `setPipeline`, this stays in effect until you set another. So one pipeline can draw many shapes: set a
+buffer and draw, set the next buffer and draw again.
+
+## Add a color to each corner
+
+Now for the colors. We add three numbers to each corner, right after its position:
+
+```js
+const vertices = new Float32Array([
+  // x, y, red, green, blue
+  0.0, 0.8, 1.0, 0.8, 0.2,
+  -0.8, -0.8, 0.9, 0.2, 0.5,
+  0.8, -0.8, 0.2, 0.4, 0.9,
+]);
+```
+
+That changes the layout. A corner is now five numbers, or 20 bytes, and the color starts after the first 8:
+
+```js
+const cornerLayout = {
+  arrayStride: 20,
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: "float32x2" },
+    { shaderLocation: 1, offset: 8, format: "float32x3" },
+  ],
+};
+```
+
+Look at the table in the demo again. The stride is the length of a row, and the offset is how far along the
+row you start reading. Keeping everything about a corner together like this is called **interleaving**.
+
+The vertex shader receives the color, but the _fragment_ shader is the one that needs it. So the vertex shader
+has to pass it on. It already returns a position, and a function can only return one thing, so we group the
+two in a **struct**. That’s like a Dart class with nothing but fields:
+
+```wgsl
+struct Corner {
+  @builtin(position) position: vec4f,
+  @location(0) color: vec3f,
+}
+
+@vertex
+fn vertexMain(
+  @location(0) position: vec2f,
+  @location(1) color: vec3f,
+) -> Corner {
+  return Corner(vec4f(position, 0.0, 1.0), color);
+}
+
+@fragment
+fn fragmentMain(
+  @location(0) color: vec3f,
+) -> @location(0) vec4f {
+  return vec4f(color, 1.0);
+}
+```
+
+`vec3f` is three numbers, here red, green and blue. The fragment shader adds an opacity of 1.
+
+`@location(0)` shows up four times, and that confuses everyone at first. Each step has its own set of numbers:
+
+| Where                                   | What the number has to match                             |
+| --------------------------------------- | -------------------------------------------------------- |
+| Into the vertex shader                  | `shaderLocation` in the pipeline                         |
+| Out of the vertex shader, in `Corner`   | The same number going into the fragment shader           |
+| Into the fragment shader                | The same number coming out of the vertex shader          |
+| Out of the fragment shader              | A place in the pipeline’s `targets`. The first one is 0. |
+
+So the color comes in as number 1 and leaves as number 0, and that’s fine.
+
+`@builtin(position)` isn’t numbered, because the GPU itself needs it: that’s how the rasterizer knows where
+the corners are.
+
+## Between the corners
+
+The vertex shader ran three times and returned three colors. The fragment shader ran for thousands of pixels,
+and each got a color of its own. The step between them is the rasterizer. In lesson 1 it found the pixels
+inside the triangle. It also works out, for each of those pixels, a mix of what the three corners returned.
+This is called **interpolation**.
+
+Drag the point, and see how much of each corner’s color it gets:
+
+<MixDemo />
+
+The three shares always add up to 100%. On a corner, that corner has all of it. On an edge, the opposite
+corner has none. The demo starts where the shares are 50%, 30% and 20%, so red is 0.5 × 1.0 + 0.3 × 0.9 + 0.2
+× 0.2 = 0.81. Green and blue are worked out in the same way.
+
+If you’ve used `Color.lerp` in Flutter, this is the same with three colors instead of two.
+
+It isn’t only for colors. The GPU does it for everything the vertex shader returns with a `@location`, because
+to the GPU they are all just numbers. Later lessons use it to stretch an image over a shape.
+
+<details>
+<summary>How does the GPU find the shares?</summary>
+
+Draw lines from the point to the three corners, as the demo does. They cut the triangle into three smaller
+ones. A corner’s share is the area of the small triangle _opposite_ it, divided by the area of the whole
+triangle. As you move towards a corner, the triangle opposite it grows.
+
+Graphics books call these shares **barycentric coordinates**.
+
+</details>
+
+## Moving things
+
+To move a corner, write to the buffer and draw again. You don’t have to write everything: the demo replaces
+only the numbers that changed. Corner 1 starts at byte 20, so this moves it and keeps its color:
+
+```js
+device.queue.writeBuffer(buffer, 20, new Float32Array([-0.5, -0.5]));
+```
+
+Be careful with the order. `writeBuffer` goes through the same queue as `submit`, and the GPU does both in the
+order you called them:
+
+- **Write, submit, write, submit** draws two frames, each with its own numbers.
+- **Write, write, submit** draws everything with the second set of numbers, even if you recorded a draw
+  between the two writes. Recording a draw doesn’t read the buffer. The GPU reads it later, when it runs the
+  list.
+
+So if two shapes in one frame need different points, give them different buffers, or different parts of one
+big buffer. That’s what renderers do.
+
+## Your turn
+
+This program draws a triangle from a buffer that holds only positions. Give each corner a color, and let them
+mix. The numbers are next to each corner in the code.
+
+Do the three `TODO`s in this order, and look at the picture after each one:
+
+1. Add the colors to the list. The triangle goes wrong! Before you go on, work out why.
+2. Update `cornerLayout` to match. The purple triangle comes back.
+3. Pass the color through both shaders.
+
+<Exercise />
+
+<details>
+<summary>Solution</summary>
+
+After step 1, `cornerLayout` still says that a corner is 8 bytes long. So the GPU reads the first corner’s red
+and green as the second corner’s x and y.
+
+The numbers and their layout:
+
+```js
+const vertices = new Float32Array([
+  0.0, 0.8, 1.0, 0.8, 0.2,
+  -0.8, -0.8, 0.9, 0.2, 0.5,
+  0.8, -0.8, 0.2, 0.4, 0.9,
+]);
+```
+
+```js
+const cornerLayout = {
+  arrayStride: 20,
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: "float32x2" },
+    { shaderLocation: 1, offset: 8, format: "float32x3" },
+  ],
+};
+```
+
+The shaders are the ones in [Add a color to each corner](#add-a-color-to-each-corner).
+
+</details>
+
+Then go further:
+
+1. Fill the whole canvas with a gradient that is yellow along the top and blue along the bottom.
+2. Move corner 2 to (0.8, 0.0) without touching the list. Add your code at the end of the program, after
+   `drawFrame()`, and write as few bytes as you can.
+3. Make these mistakes, one at a time. Guess what will happen first. Which ones does WebGPU catch?
+   - Set the color’s `offset` to 0.
+   - Set the color’s `format` to `"float32x2"`.
+   - Set `arrayStride` to 16.
+4. The gradient from task 1 lists two of its corners twice. An **index buffer** avoids that. It’s a second
+   buffer, with a list of which corners to use. Here are some hints:
+   - Keep only four corners in `vertices`. The indices are small whole numbers, so put them in a
+     `Uint16Array`: three for each triangle.
+   - Create and fill a buffer for them in the same way, with `GPUBufferUsage.INDEX` instead of `VERTEX`.
+   - Before the draw, call `pass.setIndexBuffer(indexBuffer, "uint16")`. Then replace `draw` with
+     `pass.drawIndexed`, which takes the number of indices.
+
+<details>
+<summary>Solutions</summary>
+
+**1. The gradient.** A rectangle is two triangles, so list 6 corners and call `pass.draw(6)`:
+
+```js
+const vertices = new Float32Array([
+  -1.0, 1.0, 1.0, 0.8, 0.2,
+  1.0, 1.0, 1.0, 0.8, 0.2,
+  -1.0, -1.0, 0.2, 0.4, 0.9,
+  -1.0, -1.0, 0.2, 0.4, 0.9,
+  1.0, 1.0, 1.0, 0.8, 0.2,
+  1.0, -1.0, 0.2, 0.4, 0.9,
+]);
+```
+
+The buffer’s size followed by itself, because it uses `byteLength`. The shaders and the pipeline didn’t change
+at all.
+
+**2. Moving a corner.** Corner 2 starts at byte 40, and a position is 8 bytes. Then draw again:
+
+```js
+device.queue.writeBuffer(buffer, 40, new Float32Array([0.8, 0.0]));
+drawFrame();
+```
+
+**3. The mistakes.**
+
+- With an `offset` of 0, the shader gets x as red, y as green and the corner’s real red as blue. There is no
+  error, because those are perfectly good numbers. A negative color is shown as 0.
+- With `"float32x2"`, only red and green are read. The GPU fills in 0 for the missing blue. No error either.
+- A stride of 16 is an error. The color starts at byte 8 and takes 12, so it ends at byte 20, past the end of
+  a 16-byte corner.
+
+WebGPU checks that the layout is possible, not that it’s what you meant. If a shape looks scrambled or its
+colors are strange, check the stride and the offsets first.
+
+**4. The index buffer.** Four corners, then six indices into them:
+
+```js
+const vertices = new Float32Array([
+  -1.0, 1.0, 1.0, 0.8, 0.2,
+  1.0, 1.0, 1.0, 0.8, 0.2,
+  -1.0, -1.0, 0.2, 0.4, 0.9,
+  1.0, -1.0, 0.2, 0.4, 0.9,
+]);
+
+const indices = new Uint16Array([0, 1, 2, 2, 1, 3]);
+const indexBuffer = device.createBuffer({
+  size: indices.byteLength,
+  usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
+});
+device.queue.writeBuffer(indexBuffer, 0, indices);
+```
+
+Then replace the draw:
+
+```js
+pass.setIndexBuffer(indexBuffer, "uint16");
+pass.drawIndexed(6);
+```
+
+For one rectangle that saves little. For a shape with thousands of triangles, most corners are shared by
+several of them. The GPU can then also reuse a corner’s vertex shader result instead of running it again.
+
+</details>
+
+## Where this lives in Impeller
+
+Flutter can do what you just did. Pass `Vertices(VertexMode.triangles, positions, colors: colors)` to
+`Canvas.drawVertices`, and you get triangles whose colors mix in between. On the way to the GPU, Impeller does
+these same steps:
+
+- [`GetPositionUVColorBuffer`][vertices] takes Flutter’s separate lists of positions and colors, and
+  interleaves them into one buffer. It adds a pair of texture coordinates too, which lesson 6 explains.
+- [`porter_duff_blend.vert`][blend] is the vertex shader. Like yours, it receives a color and passes it on.
+- [`HostBuffer`][host] is where the bytes go. Impeller doesn’t create a buffer for every shape. It allocates
+  blocks of about 1 MB, puts one shape’s points after another in them, and reuses them a few frames later.
+- [`PipelineBuilder`][builder] sets the layout. Nobody types the offsets by hand: when `impellerc` compiles a
+  shader, it also [writes C++ code][codegen] with the stride and the offsets.
+
+Impeller also uses your gradient from the first “go further” task. When a linear gradient has no transform of
+its own and runs straight down or straight across, exactly from one side of the shape’s bounds to the other,
+[`FastLinearGradient`][fast] draws two triangles between each pair of color stops and leaves the mixing to the
+rasterizer. The usual way does more work in the fragment shader, for every pixel.
+
+[vertices]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/display_list/dl_vertices_geometry.cc#L147-L206
+[blend]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/shaders/blending/porter_duff_blend.vert
+[host]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/core/host_buffer.h#L25-L35
+[builder]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/pipeline_builder.h#L88-L98
+[codegen]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/compiler/code_gen_template.h#L84-L117
+[fast]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/contents/linear_gradient_contents.cc#L64-L193
+
+## Next: uniforms
+
+Most shapes in a UI have one color, not one for each corner. Yet our buffer repeats the color for every
+corner, and to fade a shape out you’d have to rewrite all of them. Moving a whole shape is just as wasteful:
+the same distance is added to every point.
+
+In the next lesson, a draw gets values that all of its corners and pixels share.
