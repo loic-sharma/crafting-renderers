@@ -1,13 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  joinLines,
   PROGRAM,
+  PROGRAM_SO_FAR,
+  SHADERS_SO_FAR,
   STARTER_PROGRAM,
   STARTER_WGSL,
   TARGET_WGSL,
 } from '../src/lessons/vertex-buffers/program';
 
 const LESSON = 'lessons/vertex-buffers/';
-const FIGURES = ['buffer', 'mix', 'exercise'];
+const FIGURES = ['buffer', 'so-far', 'mix', 'exercise'];
 const figure = (page: Page, name: string) => page.locator(`[data-figure="${name}"]`);
 
 async function openLesson(page: Page) {
@@ -210,6 +213,33 @@ test.describe('page', () => {
 
   const listOf = (program: string) => /const vertices = [^]*?\]\);/.exec(program)![0];
   const layoutOf = (program: string) => /const cornerLayout = [^]*?\n\};/.exec(program)![0];
+
+  test('the program so far is shown, and draws a purple triangle', async ({ page }) => {
+    const shown = await page
+      .locator('.listing')
+      .evaluateAll((all) =>
+        all.map((listing) =>
+          [...listing.querySelectorAll('pre')].map((pre) => pre.textContent).join('\n'),
+        ),
+      );
+    expect(shown).toEqual([joinLines(PROGRAM_SO_FAR), joinLines(SHADERS_SO_FAR)]);
+    // The exercise starts from the same program, apart from its comments.
+    const code = (text: string) => text.replace(/\s*\/\/.*/g, '').trim();
+    expect(code(joinLines(PROGRAM_SO_FAR))).toBe(code(STARTER_PROGRAM));
+
+    const pixels = () =>
+      pixelsAt(page, '[data-figure="so-far"] canvas', [
+        [0.5, 0.5],
+        [0.1, 0.1],
+      ]);
+    await expect.poll(pixels).toEqual([
+      [107, 69, 199, 255],
+      [237, 240, 245, 255],
+    ]);
+
+    await page.getByRole('link', { name: 'the table in the demo' }).click();
+    await expect(figure(page, 'buffer')).toBeInViewport();
+  });
 
   test('exercise can be solved one step at a time', async ({ page }) => {
     const exercise = figure(page, 'exercise');

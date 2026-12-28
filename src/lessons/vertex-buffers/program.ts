@@ -46,7 +46,7 @@ const PIPELINE = `const pipeline = device.createRenderPipeline({
   fragment: { module, targets: [{ format }] },
 });`;
 
-const FRAME = `function drawFrame() {
+const FRAME_START = `function drawFrame() {
   const encoder = device.createCommandEncoder();
   const pass = encoder.beginRenderPass({
     colorAttachments: [{
@@ -56,15 +56,16 @@ const FRAME = `function drawFrame() {
       storeOp: "store",
     }],
   });
-  pass.setPipeline(pipeline);
-  pass.setVertexBuffer(0, buffer);
-  pass.draw(3);
+  pass.setPipeline(pipeline);`;
+const SET_BUFFER = '  pass.setVertexBuffer(0, buffer);';
+const FRAME_END = `  pass.draw(3);
   pass.end();
   device.queue.submit([encoder.finish()]);
 }
 
 drawFrame();
 `;
+const FRAME = [FRAME_START, SET_BUFFER, FRAME_END].join('\n');
 
 const program = (vertices: string, cornerLayout: string) =>
   [DEVICE, CANVAS, vertices, BUFFER, cornerLayout, MODULE, PIPELINE, FRAME].join('\n\n');
@@ -73,6 +74,34 @@ const program = (vertices: string, cornerLayout: string) =>
 export const PROGRAM = program(VERTICES, LAYOUT);
 /** As the exercise starts: a buffer of positions, without colors. */
 export const STARTER_PROGRAM = program(STARTER_VERTICES, STARTER_LAYOUT);
+
+/** Some whole lines of code, and whether they are new since lesson 2. */
+export interface Lines {
+  code: string;
+  isNew: boolean;
+}
+const old = (code: string): Lines => ({ code, isNew: false });
+const added = (code: string): Lines => ({ code, isNew: true });
+export const joinLines = (parts: Lines[]) => parts.map(({ code }) => code).join('\n');
+
+const [PIPELINE_START, VERTEX_STAGE, PIPELINE_END] = PIPELINE.split(/\n(  vertex: .*)\n/) as [
+  string,
+  string,
+  string,
+];
+const POSITIONS = array(['// x, y', ...CORNERS.map(({ position }) => `${position.join(', ')},`)]);
+
+/** The program halfway through the lesson, which draws positions without colors. */
+export const PROGRAM_SO_FAR: Lines[] = [
+  old(`${DEVICE}\n\n${CANVAS}`),
+  // The blank line starts this part, because a <pre> doesn't show one at its end.
+  added(`\n${POSITIONS}\n\n${BUFFER}\n\n${layout('  arrayStride: 8,', [POSITION_ATTRIBUTE])}`),
+  old(`\n${MODULE}\n\n${PIPELINE_START}`),
+  added(VERTEX_STAGE),
+  old(`${PIPELINE_END}\n\n${FRAME_START}`),
+  added(SET_BUFFER),
+  old(FRAME_END.trimEnd()),
+];
 
 export const TARGET_WGSL = `struct Corner {
   @builtin(position) position: vec4f,
@@ -95,17 +124,21 @@ fn fragmentMain(
 }
 `;
 
-export const STARTER_WGSL = `// TODO 3: pass each corner's color to the
-// fragment shader, and return it there.
-@vertex
-fn vertexMain(
-  @location(0) position: vec2f,
-) -> @builtin(position) vec4f {
-  return vec4f(position, 0.0, 1.0);
-}
+/** The shaders halfway through the lesson. */
+export const SHADERS_SO_FAR: Lines[] = [
+  old('@vertex\nfn vertexMain('),
+  added('  @location(0) position: vec2f,'),
+  old(') -> @builtin(position) vec4f {'),
+  added('  return vec4f(position, 0.0, 1.0);'),
+  old(`}
 
 @fragment
 fn fragmentMain() -> @location(0) vec4f {
   return vec4f(0.42, 0.27, 0.78, 1.0);
-}
+}`),
+];
+
+export const STARTER_WGSL = `// TODO 3: pass each corner's color to the
+// fragment shader, and return it there.
+${joinLines(SHADERS_SO_FAR)}
 `;

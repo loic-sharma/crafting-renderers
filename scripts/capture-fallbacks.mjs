@@ -76,6 +76,7 @@ if (await open('first-triangle')) {
 if (await open('vertex-buffers')) {
   // The table and the bars are half of what these two show.
   await capture('buffer', 1, [{ stage: '[data-figure="buffer"] .pair' }]);
+  await capture('so-far', 1, [{ stage: '[data-figure="so-far"] .stage' }]);
   await capture('mix', 1, [{ stage: '[data-figure="mix"] .pair' }]);
   await capture('exercise', 2, exercisePanels);
 }

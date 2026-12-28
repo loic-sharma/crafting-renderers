@@ -15,6 +15,8 @@
 Check claims about Flutter against the pinned source, including the course owner's. If they differ, say so
 and write only what holds either way.
 
+- Don't explain something only by comparing it to Dart. Not every reader knows Dart.
+- Use the future tense for code that the reader hasn't seen yet.
 - "Go further" tasks: use only what has been taught, or give hints. Write the solution that readers are
   likely to reach first.
 - The opening flaw and "What it costs" sections are optional. Skip one if it doesn't add value.

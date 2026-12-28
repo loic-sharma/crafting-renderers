@@ -8,25 +8,25 @@ description: Move points and colors out of the shader and into memory, and let t
 import BufferDemo from '../../lessons/vertex-buffers/BufferDemo.astro';
 import Exercise from '../../lessons/vertex-buffers/Exercise.astro';
 import MixDemo from '../../lessons/vertex-buffers/MixDemo.astro';
+import ProgramSoFar from '../../lessons/vertex-buffers/ProgramSoFar.astro';
 import { link } from '../../link';
 
 export const second = link('lessons/first-triangle/');
 
 In <a href={second}>the last lesson’s program</a>, the triangle’s corners were part of the shader’s text. To
-move one, you had to write a new shader, compile it and create a new pipeline. That is slow, and a scrolling
-list moves every corner in every frame.
+move one, you had to write a new shader, compile it and create a new pipeline. Compiling shaders is slow, and
+a scrolling list moves every corner in every frame.
 
-It’s like a Flutter widget with its text typed into the `build` method. The fix is the same too: keep the
-code, and pass in what changes.
+To fix this, we’ll keep using the same shader, and pass in what changes.
 
 ## The idea: the points are data
 
 We put the corners in a list of numbers and copy that list into memory that the GPU can read. Such a piece of
 memory is called a **buffer**. A **vertex buffer** holds what the vertex shader needs to know about each
-corner. That can be more than a position: ours gets a color as well.
+corner. That can be more than a position: ours will get a color as well.
 
-The shader no longer contains any points. It says “give me a position and a color”, and the GPU reads them
-from the buffer. To move a corner, you replace two numbers.
+The shader will no longer contain any points. It will say “give me a position and a color”, and the GPU will
+read them from the buffer. To move a corner, you replace two numbers.
 
 Drag a corner, or pick another color for it. Watch which numbers change, and that there is still only one
 pipeline:
@@ -49,9 +49,8 @@ const vertices = new Float32Array([
 ]);
 ```
 
-A `Float32Array` is JavaScript’s version of Dart’s `Float32List`: numbers of 32 bits each, side by side in
-memory. A **byte** is 8 bits, so each number takes 4 bytes. That is the format the GPU will read, with nothing
-in between. The line breaks are only for us. In memory it’s six numbers in a row.
+A `Float32Array` is a list of floats, 32 bits (4 bytes) each, side by side in memory. This is the format the
+GPU will read. The line breaks are only for us: in memory it’s six numbers in a row.
 
 This list belongs to the CPU, so we ask for memory on the GPU’s side and copy the list into it:
 
@@ -66,7 +65,7 @@ device.queue.writeBuffer(buffer, 0, vertices);
 - `size` is in bytes. `byteLength` is 24 here: six numbers of 4 bytes.
 - `usage` says what you’ll do with the buffer, so that the browser and the driver can choose suitable memory.
   `VERTEX` means that draws read corners from it. `COPY_DST` means that you may copy into it: it’s the
-  _destination_ of a copy. The `|` combines the two.
+  _destination_ of a copy. The `|` combines the two flags.
 - `writeBuffer` makes the copy. The 0 is where in the buffer to start, in bytes.
 
 ## Describe it
@@ -86,9 +85,10 @@ const cornerLayout = {
 - `arrayStride` is the distance from the start of one corner to the start of the next, in bytes. Two numbers
   are 8 bytes.
 - An **attribute** is one piece of information about a corner. For now there is one, the position.
-- `format` is how the attribute is stored. `"float32x2"` is two 32-bit numbers.
+- `format` is how the attribute is stored. `"float32x2"` is two 32-bit floats.
 - `offset` is where the attribute starts within its corner, in bytes.
-- `shaderLocation` is a number that you choose. The shader uses the same number to ask for this attribute.
+- `shaderLocation` is a number that you choose. The shader will use the same number to ask for this
+  attribute.
 
 Then we give it to the pipeline, with a new setting under `vertex`:
 
@@ -100,15 +100,19 @@ const pipeline = device.createRenderPipeline({
 });
 ```
 
+`buffers` is a list of layouts, one for each buffer that a draw reads corners from. We have one buffer, so the
+list has one layout.
+
 The pipeline knows the _layout_ of the numbers, not the numbers themselves. That’s why one pipeline can draw
 any triangle.
 
-(The other `layout`, the one set to `"auto"`, is about something else. Lesson 4 gets to it.)
+(The other `layout`, set to `"auto"`, describes any other data that the shaders read. Lesson 4 covers it. For
+now, `"auto"` saves us some boilerplate.)
 
 ## Read it in the shader
 
-The vertex shader used to take an `index` and look up a corner in its own list. Now it takes the position
-itself:
+In the last lesson, the vertex shader took an `index` and looked up a corner in a hard-coded list. Now it takes
+the position itself:
 
 ```wgsl
 @vertex
@@ -135,11 +139,17 @@ pass.setVertexBuffer(0, buffer);
 pass.draw(3);
 ```
 
-The 0 is a _slot_. `buffers` in the pipeline is a list, because corners can come from several buffers at once.
-We have one, so it’s number 0.
+The 0 is a _slot_: a place in the pipeline’s `buffers: [cornerLayout]` list. It tells the GPU which layout
+describes this buffer. Our list has one layout, so its slot is 0.
 
 Like `setPipeline`, this stays in effect until you set another. So one pipeline can draw many shapes: set a
 buffer and draw, set the next buffer and draw again.
+
+## The program so far
+
+Here is everything together. The marked lines are new since lesson 2. The rest you’ve written before:
+
+<ProgramSoFar />
 
 ## Add a color to each corner
 
@@ -166,12 +176,13 @@ const cornerLayout = {
 };
 ```
 
-Look at the table in the demo again. The stride is the length of a row, and the offset is how far along the
-row you start reading. Keeping everything about a corner together like this is called **interleaving**.
+Look at [the table in the demo](#figure-buffer) again. The stride is the length of a row, and the offset is
+how far along the row you start reading. Keeping everything about a corner together like this is called
+**interleaving**.
 
 The vertex shader receives the color, but the _fragment_ shader is the one that needs it. So the vertex shader
 has to pass it on. It already returns a position, and a function can only return one thing, so we group the
-two in a **struct**. That’s like a Dart class with nothing but fields:
+two in a **struct**:
 
 ```wgsl
 struct Corner {
@@ -206,7 +217,7 @@ fn fragmentMain(
 | Into the fragment shader                | The same number coming out of the vertex shader          |
 | Out of the fragment shader              | A place in the pipeline’s `targets`. The first one is 0. |
 
-So the color comes in as number 1 and leaves as number 0, and that’s fine.
+So the color comes in as location 1 and leaves as location 0, and that’s fine.
 
 `@builtin(position)` isn’t numbered, because the GPU itself needs it: that’s how the rasterizer knows where
 the corners are.
@@ -264,8 +275,8 @@ big buffer. That’s what renderers do.
 
 ## Your turn
 
-This program draws a triangle from a buffer that holds only positions. Give each corner a color, and let them
-mix. The numbers are next to each corner in the code.
+This is [the program so far](#the-program-so-far), with a buffer that holds only positions. Give each corner a
+color, and let them mix. The numbers are next to each corner in the code.
 
 Do the three `TODO`s in this order, and look at the picture after each one:
 
@@ -309,7 +320,7 @@ Then go further:
 
 1. Fill the whole canvas with a gradient that is yellow along the top and blue along the bottom.
 2. Move corner 2 to (0.8, 0.0) without touching the list. Add your code at the end of the program, after
-   `drawFrame()`, and write as few bytes as you can.
+   `drawFrame()`, then call `drawFrame()` again to see the change. Write as few bytes as you can.
 3. Make these mistakes, one at a time. Guess what will happen first. Which ones does WebGPU catch?
    - Set the color’s `offset` to 0.
    - Set the color’s `format` to `"float32x2"`.
