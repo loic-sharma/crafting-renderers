@@ -7,29 +7,17 @@ description: Write a whole WebGPU program, from asking for a GPU to submitting a
 
 import ClipDemo from '../../lessons/first-triangle/ClipDemo.astro';
 import Exercise from '../../lessons/first-triangle/Exercise.astro';
-import NothingYet from '../../lessons/first-triangle/NothingYet.astro';
 import ProgramDemo from '../../lessons/first-triangle/ProgramDemo.astro';
 import { link } from '../../link';
 
 export const words = link('lessons/how-a-gpu-draws/#the-words-to-know');
 
-Last lesson you wrote a shader, and a triangle changed color. But the page did everything around it.
-Without that, this is all you have:
+Last lesson you wrote a shader, and a triangle changed color. But the page did everything around it: it
+found the GPU, connected it to the canvas, and told it what to draw. Without that, your shader is only text,
+and the canvas stays empty.
 
-<NothingYet>
-
-```wgsl
-@fragment
-fn fragmentMain() -> @location(0) vec4f {
-  return vec4f(0.42, 0.27, 0.78, 1.0);
-}
-```
-
-</NothingYet>
-
-A shader can’t run itself. Something has to find a GPU, connect it to the canvas, and tell it what to
-draw. In this lesson you’ll write that program. It takes about 30 lines of JavaScript, and every
-renderer has some version of them.
+In this lesson you’ll write that program yourself. It takes about 30 lines of JavaScript, and every renderer
+has some version of them.
 
 ## The idea: set up once, then draw every frame
 
