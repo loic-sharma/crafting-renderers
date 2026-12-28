@@ -12,14 +12,6 @@
 
 ## Writing lessons
 
-From the course owner's review of lesson 1:
-
-- Leave out numbers that don't help the point. "Millions of pixels" was enough; exact counts and clock
-  cycles were not needed.
-- Only say a demo shows something if a reader can see it there. A count in the status line isn't enough.
-- Use the exact word. `draw(3)` adds a _command_ to the list, not a "line".
-- Leave anything out of a diagram that its point doesn't need, such as an extra row.
-
 Check claims about Flutter against the pinned source, including the course owner's. If they differ, say so
 and write only what holds either way.
 
