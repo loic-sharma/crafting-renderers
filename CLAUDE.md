@@ -23,6 +23,10 @@ From the course owner's review of lesson 1:
 Check claims about Flutter against the pinned source, including the course owner's. If they differ, say so
 and write only what holds either way.
 
+The pull request that adds a lesson also marks it as published, since merging publishes it. In `PLAN.md`,
+update the status and the suggested next lesson. Update the lesson lists in `README.md` and on the home page
+too. Don't write "waiting for review" or leave this for a later pull request.
+
 ## Layout
 
 - `src/renderer/`: the mini Impeller. Every lesson after the first extends this one renderer.
