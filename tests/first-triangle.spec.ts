@@ -164,7 +164,13 @@ test.describe('page', () => {
     const blocks = await page
       .locator('details:has-text("Solutions for 1 and 2") pre')
       .evaluateAll((all) => all.map((pre) => pre.textContent!));
-    const [corners, green, pipelines, draws] = blocks as [string, string, string, string];
+    const [corners, green, pipelines, draws, offsetDraw] = blocks as [
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
 
     await exercise.getByLabel('Program').fill(PROGRAM);
     await exercise.getByLabel('Shaders').fill(TARGET_WGSL);
@@ -177,17 +183,28 @@ test.describe('page', () => {
       expect(await pixelAt(x, y)).toEqual(PURPLE);
     }
 
-    await exercise.getByLabel('Shaders').fill(`${rectangle}\n${green}`);
-    await exercise
-      .getByLabel('Program')
-      .fill(
-        PROGRAM.replace(/const pipeline = [^]*?\n\}\);/, pipelines).replace(
-          /  pass\.setPipeline.*\n.*\n/,
-          `${draws}\n`,
-        ),
-      );
-    await expect.poll(() => pixelAt(79, 0)).toEqual(GREEN);
-    expect(await pixelAt(0, 79)).toEqual(PURPLE);
+    const twoColors = PROGRAM.replace(/const pipeline = [^]*?\n\}\);/, pipelines).replace(
+      /  pass\.setPipeline.*\n.*\n/,
+      `${draws}\n`,
+    );
+    const oneVertexShader = twoColors
+      .replace('"greenVertex"', '"vertexMain"')
+      .replace(/pass\.draw\(3\);(?=\s*pass\.end)/, offsetDraw.trim());
+    expect(oneVertexShader).toContain('pass.draw(3, 1, 3);');
+    for (const [program, shaders] of [
+      [twoColors, `${TARGET_WGSL}\n${green}`],
+      [twoColors, `${rectangle}\n${green}`],
+      [oneVertexShader, `${rectangle}\n${green}`],
+    ] as const) {
+      // Back to one triangle first, so that no picture is left over from the last round.
+      await exercise.getByLabel('Program').fill(PROGRAM);
+      await exercise.getByLabel('Shaders').fill(TARGET_WGSL);
+      await expect(verdict).toContainText('Solved');
+      await exercise.getByLabel('Shaders').fill(shaders);
+      await exercise.getByLabel('Program').fill(program);
+      await expect.poll(() => pixelAt(79, 0)).toEqual(GREEN);
+      expect(await pixelAt(0, 79)).toEqual(PURPLE);
+    }
     await expect(exercise.locator('[data-errors]')).toBeEmpty();
   });
 

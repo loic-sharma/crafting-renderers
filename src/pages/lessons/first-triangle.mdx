@@ -68,6 +68,9 @@ const format = navigator.gpu.getPreferredCanvasFormat();
 context.configure({ device, format });
 ```
 
+In JavaScript, `{ device, format }` is short for `{ device: device, format: format }`. You’ll see this short
+form a few more times.
+
 A canvas doesn’t have one fixed image. For each frame, `context.getCurrentTexture()` hands you an image to
 draw into, and the browser puts it on screen once your code is done. A **texture** is the GPU’s word for
 an image.
@@ -271,8 +274,13 @@ var corners = array(
 Then go further:
 
 1. Fill the whole canvas, by adding a second triangle to the list.
-2. Give the second triangle its own color. You’ll need a second fragment shader, so you’ll need a second
-   pipeline too.
+2. Give the second triangle its own color. This one is harder, so here are some hints:
+   - Write a second fragment shader for the new color, and a second vertex shader for the new corners.
+   - A pipeline has only one shader of each kind, so you’ll need a second pipeline.
+   - The string now holds two vertex shaders and two fragment shaders, so each pipeline has to name the
+     ones it wants. `entryPoint` does that: `vertex: { module, entryPoint: "vertexMain" }`. It works the
+     same way for `fragment`.
+   - One render pass can use several pipelines. Set the first and draw, then set the second and draw again.
 3. Break it on purpose. Change the pipeline’s `targets` to `[{ format: "r8unorm" }]`, or remove
    `pass.end()`, and read the error.
 4. Delete the program and write it again, looking at this page as little as you can.
@@ -289,50 +297,65 @@ vec2f(1.0, -1.0),
 vec2f(1.0, 1.0),
 ```
 
-For a second color, add another fragment shader below the first:
+For a second color, add two more shaders below the others. If your first list still has 6 corners, you can
+leave it: `draw(3)` only uses the first three.
 
 ```wgsl
+@vertex
+fn greenVertex(
+  @builtin(vertex_index) index: u32,
+) -> @builtin(position) vec4f {
+  var corners = array(
+    vec2f(-1.0, 1.0),
+    vec2f(1.0, -1.0),
+    vec2f(1.0, 1.0),
+  );
+  return vec4f(corners[index], 0.0, 1.0);
+}
+
 @fragment
-fn greenMain() -> @location(0) vec4f {
+fn greenFragment() -> @location(0) vec4f {
   return vec4f(0.1, 0.6, 0.4, 1.0);
 }
 ```
 
-The module now has two fragment shaders, so each pipeline has to say which one it wants. Replace the
-pipeline with these two:
+Replace the pipeline with these two. They differ only in the shaders they name:
 
 ```js
-const createPipeline = (entryPoint) =>
-  device.createRenderPipeline({
-    layout: "auto",
-    vertex: { module },
-    fragment: { module, entryPoint, targets: [{ format }] },
-  });
-const purple = createPipeline("fragmentMain");
-const green = createPipeline("greenMain");
+const purple = device.createRenderPipeline({
+  layout: "auto",
+  vertex: { module, entryPoint: "vertexMain" },
+  fragment: { module, entryPoint: "fragmentMain", targets: [{ format }] },
+});
+
+const green = device.createRenderPipeline({
+  layout: "auto",
+  vertex: { module, entryPoint: "greenVertex" },
+  fragment: { module, entryPoint: "greenFragment", targets: [{ format }] },
+});
 ```
 
-Then draw the triangles one at a time. In the second draw, the numbers mean 3 corners, 1 copy, starting at
-corner 3:
+Then draw one triangle with each, in the same render pass:
 
 ```js
 pass.setPipeline(purple);
 pass.draw(3);
 pass.setPipeline(green);
+pass.draw(3);
+```
+
+You can also do it without a second vertex shader. Keep all 6 corners in the first list, let both pipelines
+use `vertexMain`, and change the second draw:
+
+```js
 pass.draw(3, 1, 3);
 ```
 
+The first number is how many corners to draw. The second is how many copies, and 1 is the default. The third
+is the corner to start at. So this time the vertex shader gets an `index` of 3, 4 and 5 instead of 0, 1 and 2,
+and looks up the second half of the list.
+
 </details>
-
-## What it costs
-
-The set-up half costs the most by far, and that’s fine if it runs once, before the first frame. A
-renderer goes wrong when set-up work slips into the drawing half. The classic case is a new pipeline in
-the middle of an animation.
-
-The clip space demo does that. Every time you move a corner, it writes a new shader and creates a new
-pipeline, just to change two numbers. It gets away with it for one triangle. A UI, where thousands of
-corners move in every frame, wouldn’t.
 
 ## Where this lives in Impeller
 
@@ -355,8 +378,7 @@ Two things are different:
   [`impellerc`][impellerc] translates Impeller’s own shaders while the engine is built, so your app ships
   with the result.
 - **Common pipelines are created up front.** [`CreateDefaultPipelines`][defaults] asks for them when the
-  renderer starts, with the ones most likely to be needed first. A comment there warns that the first frame
-  may still have to wait, if a pipeline it needs isn’t ready.
+  renderer starts, with the ones most likely to be needed first.
 
 [pick]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/backend/vulkan/context_vk.cc#L58-L67
 [device]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/backend/vulkan/context_vk.cc#L397-L415
@@ -371,6 +393,9 @@ Two things are different:
 
 ## Next: vertex buffers
 
-Your triangle’s corners are baked into its shader, so moving one means building a new pipeline. In the next
-lesson the points move into memory that the shader reads. Then one pipeline can draw any triangle, and
+Your triangle’s corners are baked into its shader, so moving one means building a new pipeline. The clip
+space demo did that every time you dragged a corner. That’s too slow for a UI, where thousands of corners can
+move in every frame.
+
+In the next lesson the points move into memory that the shader reads. Then one pipeline can draw any triangle, and
 each corner can have a color of its own.
