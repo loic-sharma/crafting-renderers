@@ -15,7 +15,7 @@ export const second = link('lessons/first-triangle/');
 
 In <a href={second}>the last lesson’s program</a>, the triangle’s corners were part of the shader’s text. To
 move one, you had to write a new shader, compile it and create a new pipeline. Compiling shaders is slow, and
-a scrolling list moves every corner in every frame.
+doing it during an animation can cause jank.
 
 To fix this, we’ll keep using the same shader, and pass in what changes.
 
@@ -33,8 +33,10 @@ pipeline:
 
 <BufferDemo />
 
-You gave three colors, but the triangle has thousands. The GPU made up the rest. We’ll get to that after the
-code, which has four parts: fill the buffer, describe it, read it, and use it in a draw.
+You gave three colors, and the GPU mixed them into a gradient. More on that later.
+
+First, let’s write this program. The code has four parts: fill the buffer, describe it, read it, and use it in
+a draw.
 
 ## Fill the buffer
 
@@ -325,13 +327,6 @@ Then go further:
    - Set the color’s `offset` to 0.
    - Set the color’s `format` to `"float32x2"`.
    - Set `arrayStride` to 16.
-4. The gradient from task 1 lists two of its corners twice. An **index buffer** avoids that. It’s a second
-   buffer, with a list of which corners to use. Here are some hints:
-   - Keep only four corners in `vertices`. The indices are small whole numbers, so put them in a
-     `Uint16Array`: three for each triangle.
-   - Create and fill a buffer for them in the same way, with `GPUBufferUsage.INDEX` instead of `VERTEX`.
-   - Before the draw, call `pass.setIndexBuffer(indexBuffer, "uint16")`. Then replace `draw` with
-     `pass.drawIndexed`, which takes the number of indices.
 
 <details>
 <summary>Solutions</summary>
@@ -369,34 +364,6 @@ drawFrame();
 
 WebGPU checks that the layout is possible, not that it’s what you meant. If a shape looks scrambled or its
 colors are strange, check the stride and the offsets first.
-
-**4. The index buffer.** Four corners, then six indices into them:
-
-```js
-const vertices = new Float32Array([
-  -1.0, 1.0, 1.0, 0.8, 0.2,
-  1.0, 1.0, 1.0, 0.8, 0.2,
-  -1.0, -1.0, 0.2, 0.4, 0.9,
-  1.0, -1.0, 0.2, 0.4, 0.9,
-]);
-
-const indices = new Uint16Array([0, 1, 2, 2, 1, 3]);
-const indexBuffer = device.createBuffer({
-  size: indices.byteLength,
-  usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
-});
-device.queue.writeBuffer(indexBuffer, 0, indices);
-```
-
-Then replace the draw:
-
-```js
-pass.setIndexBuffer(indexBuffer, "uint16");
-pass.drawIndexed(6);
-```
-
-For one rectangle that saves little. For a shape with thousands of triangles, most corners are shared by
-several of them. The GPU can then also reuse a corner’s vertex shader result instead of running it again.
 
 </details>
 

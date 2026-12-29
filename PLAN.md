@@ -68,7 +68,7 @@ Project: draw colored, transformed, textured rectangles.
 | 8. Rasterization                 | Aliasing and MSAA                                     |
 | 9. Signed distance fields (SDFs) | Circles, rounded rects, derivative-based antialiasing |
 | 10. Curves                       | Béziers, flattening, Wang's formula                   |
-| 11. Convex fills                 | Tessellation and winding                              |
+| 11. Convex fills                 | Tessellation, winding, index buffers                  |
 | 12. Stencil-then-cover           | Concave fills, nonzero and even-odd rules             |
 | 13. Stroke shapes                | Joins and caps                                        |
 | 14. Stroke overlaps              | The depth buffer, painting each pixel once, hairlines |
@@ -141,6 +141,8 @@ Linux and Android.
   shape rewrites every corner. It promises values that a whole draw shares. Lessons 2 and 3 both leave
   `layout: "auto"` for it to explain. Lesson 3's demo of mixing colors uses the shared renderer's
   `renderVertices`. Its exercise is still the reader's own program, in `src/lessons/vertex-buffers/program.ts`.
+- **Index buffers:** lesson 11 teaches them, because a fan's triangles share corners and Impeller's convex
+  fills use them. They were too hard as a "go further" task in lesson 3, where a rectangle gains little.
 - **Browsers:** lesson 12 works well in Safari on iOS, says the course owner. Still open every lesson in Firefox,
   desktop Safari and on Android. In Safari, check that the cursor lines up
   with the letters in the exercise's editors, since the colored text is a separate copy behind them. In

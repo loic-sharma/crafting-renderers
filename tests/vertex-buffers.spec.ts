@@ -295,7 +295,7 @@ test.describe('page', () => {
     const blocks = await page
       .locator('details:has(summary:text-is("Solutions")) pre')
       .evaluateAll((all) => all.map((pre) => pre.textContent!));
-    const [gradient, move, indexed, indexedDraw] = blocks as [string, string, string, string];
+    const [gradient, move] = blocks as [string, string];
 
     await program.fill(PROGRAM);
     await exercise.getByLabel('Shaders').fill(TARGET_WGSL);
@@ -308,29 +308,26 @@ test.describe('page', () => {
       await program.fill(changed);
       await expect(verdict).not.toContainText('Solved');
     }
-    const swap = (list: string, draw: string) =>
-      PROGRAM.replace(listOf(PROGRAM), list.trim()).replace('pass.draw(3);', draw.trim());
-
-    for (const changed of [swap(gradient, 'pass.draw(6);'), swap(indexed, indexedDraw)]) {
-      await run(changed);
-      const pixels = await pixelsAt(page, output, [
-        [0, 0],
-        [0.99, 0],
-        [0, 0.99],
-        [0.99, 0.99],
-        [0.5, 0.5],
-      ]);
-      const wanted = [
-        [255, 204, 51],
-        [255, 204, 51],
-        [51, 102, 230],
-        [51, 102, 230],
-        [153, 153, 140],
-      ];
-      pixels.forEach((pixel, i) =>
-        wanted[i]!.forEach((value, k) => expect(Math.abs(pixel[k]! - value)).toBeLessThan(5)),
-      );
-    }
+    await run(
+      PROGRAM.replace(listOf(PROGRAM), gradient.trim()).replace('pass.draw(3);', 'pass.draw(6);'),
+    );
+    const pixels = await pixelsAt(page, output, [
+      [0, 0],
+      [0.99, 0],
+      [0, 0.99],
+      [0.99, 0.99],
+      [0.5, 0.5],
+    ]);
+    const wanted = [
+      [255, 204, 51],
+      [255, 204, 51],
+      [51, 102, 230],
+      [51, 102, 230],
+      [153, 153, 140],
+    ];
+    pixels.forEach((pixel, i) =>
+      wanted[i]!.forEach((value, k) => expect(Math.abs(pixel[k]! - value)).toBeLessThan(5)),
+    );
 
     // Inside the triangle only once corner 2 has moved, then only before.
     const probes: [number, number][] = [
