@@ -15,6 +15,8 @@
 Check claims about Flutter against the pinned source, including the course owner's. If they differ, say so
 and write only what holds either way.
 
+- Don't explain something only by comparing it to Dart. Not every reader knows Dart.
+- Use the future tense for code that the reader hasn't seen yet.
 - "Go further" tasks: use only what has been taught, or give hints. Write the solution that readers are
   likely to reach first.
 - The opening flaw and "What it costs" sections are optional. Skip one if it doesn't add value.
@@ -30,6 +32,7 @@ too. Don't write "waiting for review" or leave this for a later pull request.
 - `src/gpu/figure.ts`, `src/components/GpuFigure.astro`: starting a live figure, and its fallback image.
 - `src/components/ExerciseFigure.astro`, `src/editor/exercise.ts`: an exercise's editors, errors and verdict.
 - `src/components/Stepper.astro`, `stepper.ts`, `drag-point.ts`: step controls and draggable points.
+- `src/editor/run-program.ts`: runs a whole WebGPU program that a reader wrote, and catches its errors.
 - `src/editor/highlight.ts`: syntax coloring for the code editors.
 - `src/link.ts`: use this for every link between pages, not a relative address.
 - `src/lessons/<name>/`: one lesson's figures. Its text is `src/pages/lessons/<name>.mdx`. Keep lesson
@@ -60,6 +63,7 @@ Testing notes:
   at phone width.
 - After changing a figure, retake its fallback image, for that lesson only. See the README. Lesson 12's
   exercise image can come out shifted by a pixel with nothing changed. Restore it then.
+- A WebGPU canvas that is on screen reads back as empty. Sample a screenshot of it instead.
 - `hidden` does nothing on SVG elements unless the CSS says so.
 - After publishing, open the live site and check that every figure starts and nothing is missing. First
   check on GitHub that the pull request is merged and the run on `main` has finished. On a pull request,

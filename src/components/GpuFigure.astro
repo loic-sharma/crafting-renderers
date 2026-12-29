@@ -12,7 +12,7 @@ interface Props {
 const { name, fallback, alt } = Astro.props;
 ---
 
-<figure class="gpu-figure" data-figure={name} data-state="loading">
+<figure class="gpu-figure" id={`figure-${name}`} data-figure={name} data-state="loading">
   <div class="fallback">
     <Image src={fallback} alt={alt} loading="eager" />
     <p class="failure" data-failure role="status"></p>

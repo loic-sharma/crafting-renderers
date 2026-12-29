@@ -1,0 +1,100 @@
+---
+// The code is outside the figure, so that it also shows without WebGPU.
+import GpuFigure from '../../components/GpuFigure.astro';
+import fallback from './fallback-so-far.png';
+import { PROGRAM_SO_FAR, SHADERS_SO_FAR } from './program';
+
+const listings = [
+  { name: 'Program (JavaScript)', lines: PROGRAM_SO_FAR },
+  { name: 'Shaders (WGSL)', lines: SHADERS_SO_FAR },
+];
+---
+
+<div class="so-far">
+  <div class="listings">
+    {
+      listings.map(({ name, lines }) => (
+        <div>
+          <p class="name">{name}</p>
+          <div class="listing" role="group" aria-label={name} tabindex="0">
+            {lines.map(({ code, isNew }) => (
+              <pre class:list={{ new: isNew }}><code>{code}</code></pre>
+            ))}
+          </div>
+        </div>
+      ))
+    }
+  </div>
+  <div class="image">
+    <GpuFigure name="so-far" {fallback} alt="A flat purple triangle on light gray.">
+      <h3>The canvas</h3>
+      <div class="stage"><canvas width="600" height="600" aria-hidden="true"></canvas></div>
+      <Fragment slot="caption">What this program draws. You can edit it in the exercise.</Fragment>
+    </GpuFigure>
+  </div>
+</div>
+
+<script>
+  import './program-so-far';
+</script>
+
+<style>
+  .so-far {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    margin: 2rem 0;
+  }
+  .listings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-content: start;
+  }
+  .name {
+    margin: 0 0 0.35rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .listing {
+    overflow-x: auto;
+    padding: 0.75rem 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  pre {
+    /* As wide as the longest line, so that the marks reach across it. */
+    width: max-content;
+    min-width: 100%;
+    margin: 0;
+    padding: 0 0.75rem;
+    border-left: 4px solid transparent;
+    font: 0.8125rem/1.5 var(--mono);
+  }
+  pre code {
+    padding: 0;
+    background: none;
+    font: inherit;
+  }
+  pre.new {
+    border-color: var(--accent);
+    background: var(--panel);
+  }
+  .image {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+  }
+  .image :global(.gpu-figure) {
+    margin: 0;
+  }
+  @media (max-width: 720px) {
+    .so-far {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .image {
+      position: static;
+      width: 60%;
+    }
+  }
+</style>

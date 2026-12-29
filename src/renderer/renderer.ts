@@ -1,11 +1,17 @@
-import { coverBounds, type Bounds, type FillRule, type Triangle } from './path';
+import { coverBounds, type Bounds, type FillRule, type Point, type Triangle } from './path';
 import positionWgsl from './shaders/position.wgsl?raw';
 import solidWgsl from './shaders/solid.wgsl?raw';
 import stencilViewWgsl from './shaders/stencil-view.wgsl?raw';
+import vertexColorWgsl from './shaders/vertex-color.wgsl?raw';
 import { FILL_STATES, STENCIL_REFERENCE, type FillState } from './stencil-state';
 
 /** Red, green, blue and alpha from 0 to 1, not premultiplied. */
 export type Color = [r: number, g: number, b: number, a: number];
+
+/** A triangle's corner with a color of its own. */
+export interface ColoredPoint extends Point {
+  color: Color;
+}
 
 export interface FillPipelines {
   stencil: GPURenderPipeline;
@@ -24,11 +30,17 @@ export interface Fill {
 const SAMPLE_COUNT = 4;
 const DEPTH_STENCIL_FORMAT = 'depth24plus-stencil8';
 const UNIFORM_SIZE = 32;
-const FLOATS_PER_TRIANGLE = 6;
 
-const VERTEX_LAYOUT: GPUVertexBufferLayout = {
+const POSITION_LAYOUT: GPUVertexBufferLayout = {
   arrayStride: 8,
   attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }],
+};
+const POSITION_AND_COLOR_LAYOUT: GPUVertexBufferLayout = {
+  arrayStride: 24,
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: 'float32x2' },
+    { shaderLocation: 1, offset: 8, format: 'float32x4' },
+  ],
 };
 
 /** Source-over for premultiplied colors. */
@@ -39,8 +51,22 @@ const SOURCE_OVER: GPUBlendState = {
 
 interface DrawCall {
   pipeline: GPURenderPipeline;
-  triangles: Triangle[];
+  /** Every corner's numbers, in the order that the pipeline's vertex layout describes. */
+  vertices: number[];
+  /** How many corners there are. */
+  count: number;
+  /** One color for the whole draw. Unused when each corner has its own. */
   color: Color;
+}
+
+const premultiply = ([r, g, b, a]: Color): Color => [r * a, g * a, b * a, a];
+
+/** The corners of some triangles, as positions only. */
+function positionsOf(triangles: Triangle[]): Pick<DrawCall, 'vertices' | 'count'> {
+  return {
+    vertices: triangles.flatMap((triangle) => triangle.flatMap(({ x, y }) => [x, y])),
+    count: triangles.length * 3,
+  };
 }
 
 function rectTriangles({ left, top, right, bottom }: Bounds): Triangle[] {
@@ -62,6 +88,7 @@ export class Renderer {
   readonly #solidModule: GPUShaderModule;
   readonly #fills: Record<FillRule, FillPipelines>;
   readonly #direct: GPURenderPipeline;
+  readonly #vertexColor: GPURenderPipeline;
   readonly #stencilView: GPURenderPipeline;
   readonly #uniformStride: number;
 
@@ -90,6 +117,11 @@ export class Renderer {
       evenodd: this.createFillPipelines(FILL_STATES.evenodd),
     };
     this.#direct = this.#createPipeline('direct', {}, {}, this.#solidModule);
+    const vertexColorModule = device.createShaderModule({ code: vertexColorWgsl });
+    this.#vertexColor = this.#createPipeline('vertex color', {}, {}, vertexColorModule, {
+      module: vertexColorModule,
+      buffers: [POSITION_AND_COLOR_LAYOUT],
+    });
 
     const viewModule = device.createShaderModule({ code: stencilViewWgsl });
     this.#stencilView = device.createRenderPipeline({
@@ -114,11 +146,12 @@ export class Renderer {
     stencilFront: GPUStencilFaceState,
     stencilBack: GPUStencilFaceState,
     fragment?: GPUShaderModule,
+    vertex: GPUVertexState = { module: this.#positionModule, buffers: [POSITION_LAYOUT] },
   ): GPURenderPipeline {
     return this.#device.createRenderPipeline({
       label,
       layout: this.#pipelineLayout,
-      vertex: { module: this.#positionModule, buffers: [VERTEX_LAYOUT] },
+      vertex,
       fragment: {
         module: fragment ?? this.#solidModule,
         targets: [
@@ -154,8 +187,8 @@ export class Renderer {
         typeof pipelines === 'string' ? this.#fills[pipelines] : pipelines;
       const bounds = rectTriangles(coverBounds(triangles));
       return [
-        { pipeline: stencil, triangles, color },
-        ...(cover ? [{ pipeline: coverPipeline, triangles: bounds, color }] : []),
+        { pipeline: stencil, ...positionsOf(triangles), color },
+        ...(cover ? [{ pipeline: coverPipeline, ...positionsOf(bounds), color }] : []),
       ];
     });
     this.#submit(target, size, calls, stencilView);
@@ -166,8 +199,27 @@ export class Renderer {
     this.#submit(
       target,
       size,
-      fills.map((fill) => ({ ...fill, pipeline: this.#direct })),
+      fills.map(({ triangles, color }) => ({
+        pipeline: this.#direct,
+        ...positionsOf(triangles),
+        color,
+      })),
     );
+  }
+
+  /**
+   * Lesson 3's draw: every three corners make a triangle, and their colors mix in
+   * between. Flutter's `Canvas.drawVertices` does the same.
+   */
+  renderVertices(target: GPUTexture, size: number, corners: ColoredPoint[]): void {
+    this.#submit(target, size, [
+      {
+        pipeline: this.#vertexColor,
+        vertices: corners.flatMap(({ x, y, color }) => [x, y, ...premultiply(color)]),
+        count: corners.length,
+        color: [0, 0, 0, 0],
+      },
+    ]);
   }
 
   #submit(target: GPUTexture, size: number, calls: DrawCall[], stencilView?: GPUTexture): void {
@@ -197,13 +249,14 @@ export class Renderer {
       },
     });
     pass.setStencilReference(STENCIL_REFERENCE);
-    pass.setVertexBuffer(0, this.#vertices ?? null);
-    let firstVertex = 0;
-    calls.forEach(({ pipeline, triangles }, i) => {
+    let offset = 0;
+    calls.forEach(({ pipeline, vertices, count }, i) => {
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, drawGroup, [i * this.#uniformStride]);
-      pass.draw(triangles.length * 3, 1, firstVertex);
-      firstVertex += triangles.length * 3;
+      // One buffer holds every draw's corners, one draw after another.
+      pass.setVertexBuffer(0, this.#vertices, offset);
+      pass.draw(count);
+      offset += vertices.length * Float32Array.BYTES_PER_ELEMENT;
     });
     pass.end();
 
@@ -229,16 +282,14 @@ export class Renderer {
 
   /** Copies every draw's vertices and uniforms to the GPU before the pass starts. */
   #upload(size: number, calls: DrawCall[]): GPUBindGroup {
-    const triangles = calls.flatMap((call) => call.triangles);
-    const vertices = new Float32Array(triangles.length * FLOATS_PER_TRIANGLE);
-    triangles.flat().forEach((p, i) => vertices.set([p.x, p.y], i * 2));
+    const vertices = new Float32Array(calls.flatMap((call) => call.vertices));
     this.#vertices = this.#grow(this.#vertices, vertices.byteLength, GPUBufferUsage.VERTEX);
     this.#device.queue.writeBuffer(this.#vertices, 0, vertices);
 
     const stride = this.#uniformStride / Float32Array.BYTES_PER_ELEMENT;
     const uniforms = new Float32Array(Math.max(calls.length, 1) * stride);
-    calls.forEach(({ color: [r, g, b, a] }, i) => {
-      uniforms.set([r * a, g * a, b * a, a, size, size], i * stride);
+    calls.forEach(({ color }, i) => {
+      uniforms.set([...premultiply(color), size, size], i * stride);
     });
     this.#uniforms = this.#grow(this.#uniforms, uniforms.byteLength, GPUBufferUsage.UNIFORM);
     this.#device.queue.writeBuffer(this.#uniforms, 0, uniforms);
