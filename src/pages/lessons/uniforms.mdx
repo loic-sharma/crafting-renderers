@@ -1,0 +1,453 @@
+---
+layout: ../../layouts/Lesson.astro
+number: 4
+title: Uniforms
+description: Give a whole draw one position and one color, and place them in memory where the shader expects them.
+---
+
+import ProgramSoFar from '../../components/ProgramSoFar.astro';
+import Exercise from '../../lessons/uniforms/Exercise.astro';
+import LayoutDemo from '../../lessons/uniforms/LayoutDemo.astro';
+import MoveDemo from '../../lessons/uniforms/MoveDemo.astro';
+import fallbackSoFar from '../../lessons/uniforms/fallback-so-far.png';
+import { PROGRAM_SO_FAR, SHADERS_SO_FAR } from '../../lessons/uniforms/program';
+import { link } from '../../link';
+
+export const buffers = link('lessons/vertex-buffers/');
+
+In <a href={buffers}>the last lesson</a>, everything about a shape was in its vertex buffer. That’s wasteful when
+its corners have something in common. To move a shape, you add the same distance to every corner. To give it one
+color, you repeat that color for every corner. A detailed shape can have thousands of them.
+
+In this lesson, we’ll say those things once.
+
+## The idea: one value for the whole draw
+
+A **uniform** is a value that stays the same for a whole draw. Every corner and every pixel sees the same one,
+which is where the name comes from.
+
+That gives a shader two kinds of input:
+
+- **Vertex attributes** are different for each corner. The points of the shape belong here.
+- **Uniforms** are the same for all of them. Where the shape is, or which color it has, can go here.
+
+This star has 30 corners. Move it or change its color, and watch which numbers change:
+
+<MoveDemo />
+
+The star’s points were written once and never change. The vertex shader runs for each of the 30 corners, as
+always, and adds the same offset every time.
+
+Let’s write this, starting with the offset. There are four parts: declare the uniform in the shader, fill a
+buffer, connect the two, and use them in a draw.
+
+## Declare it in the shader
+
+```wgsl
+@group(0) @binding(0) var<uniform> offset: vec2f;
+
+@vertex
+fn vertexMain(
+  @location(0) position: vec2f,
+) -> @builtin(position) vec4f {
+  return vec4f(position + offset, 0.0, 1.0);
+}
+```
+
+The first line stands outside the functions, so all shaders in this code can read it. They can’t change it.
+
+- `var<uniform>` says that the value comes from a uniform buffer.
+- `offset: vec2f` is its name and its type: two floats, x and y.
+- `@group(0) @binding(0)` is its address. A **binding** is one numbered place where a shader finds data, and a
+  **group** is a set of bindings. We only have one of each. From lesson 6 on, a group will hold images too.
+
+`position + offset` adds the two x values and the two y values.
+
+## Fill a buffer
+
+This is almost the same as for the corners:
+
+```js
+const uniforms = new Float32Array([
+  0.3, 0.2, // offset
+]);
+const uniformBuffer = device.createBuffer({
+  size: uniforms.byteLength,
+  usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+});
+device.queue.writeBuffer(uniformBuffer, 0, uniforms);
+```
+
+Only the usage is different: `UNIFORM` instead of `VERTEX`.
+
+## Connect the two
+
+The shader reads from group 0, binding 0. Our buffer is just a buffer. A **bind group** connects them:
+
+```js
+const bindGroup = device.createBindGroup({
+  layout: pipeline.getBindGroupLayout(0),
+  entries: [
+    { binding: 0, resource: { buffer: uniformBuffer } },
+  ],
+});
+```
+
+- `entries` says what goes in each place. Here, binding 0 gets our buffer.
+- `layout` says which places there are, and what kind of data each one takes. The pipeline already knows this for
+  group 0, so we ask it.
+
+How does the pipeline know? That’s what `layout: "auto"` does, the setting you’ve been copying since lesson 2.
+It means “read the shaders, and work out which bindings they use”. In the earlier lessons they used none.
+
+<details>
+<summary>When is "auto" not enough?</summary>
+
+A bind group that you make from an `"auto"` layout only works with that one pipeline. A renderer has many
+pipelines, and wants to use the same bind groups with several of them. Then you write the layout yourself and
+give it to each pipeline:
+
+```js
+const groupLayout = device.createBindGroupLayout({
+  entries: [{
+    binding: 0,
+    visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+    buffer: { type: "uniform" },
+  }],
+});
+const pipelineLayout = device.createPipelineLayout({
+  bindGroupLayouts: [groupLayout],
+});
+```
+
+`visibility` says which shaders may read it. Then use `layout: pipelineLayout` for the pipelines, and
+`layout: groupLayout` for the bind groups.
+
+</details>
+
+## Use it in a draw
+
+One more command says which bind group the next draws use:
+
+```js
+pass.setPipeline(pipeline);
+pass.setVertexBuffer(0, vertexBuffer);
+pass.setBindGroup(0, bindGroup);
+pass.draw(3);
+```
+
+The 0 is the group’s number, from `@group(0)`. As with the other `set` commands, it stays in effect until you
+set another.
+
+## The program so far
+
+The marked lines are new. The rest is <a href={`${buffers}#the-program-so-far`}>the program from halfway through
+lesson 3</a>, with a smaller triangle and a buffer that is now called `vertexBuffer`:
+
+<ProgramSoFar
+  program={PROGRAM_SO_FAR}
+  shaders={SHADERS_SO_FAR}
+  fallback={fallbackSoFar}
+  alt="A small purple triangle on light gray, up and to the right of the center."
+  caption="What this program draws. The offset moved it up and to the right."
+/>
+
+To move the triangle, write two new numbers to `uniformBuffer` and draw again. The bind group stays the same,
+because it points to the buffer, not to the numbers in it.
+
+## Add a color
+
+The color is still part of the fragment shader’s text. Let’s make it a uniform too. We could give it a buffer and
+a binding of its own, but values that are used together usually share one buffer. In the shader, that’s a struct:
+
+```wgsl
+struct Draw {
+  offset: vec2f,
+  color: vec4f,
+}
+
+@group(0) @binding(0) var<uniform> draw: Draw;
+
+@vertex
+fn vertexMain(
+  @location(0) position: vec2f,
+) -> @builtin(position) vec4f {
+  return vec4f(position + draw.offset, 0.0, 1.0);
+}
+
+@fragment
+fn fragmentMain() -> @location(0) vec4f {
+  return draw.color;
+}
+```
+
+In lesson 3, the vertex shader had to pass each corner’s color on to the fragment shader. Here it doesn’t. The
+fragment shader can read the uniform itself.
+
+Now the list. You might expect it to be the offset, then the color:
+
+```js
+// Wrong!
+const uniforms = new Float32Array([
+  0.3, 0.2, // offset
+  0.42, 0.27, 0.78, 1.0, // color
+]);
+```
+
+But then WebGPU reports an error: the list is 24 bytes, and the struct takes 32. The shader doesn’t look for the
+color where we put it.
+
+## Alignment
+
+For vertex buffers, _you_ said where everything is, with a stride and offsets. For uniforms, WGSL decides. It
+places a struct’s fields in order, but each one has to start at a multiple of its **alignment**:
+
+| Type    | Size     | Starts at a multiple of |
+| ------- | -------- | ----------------------- |
+| `f32`   | 4 bytes  | 4                       |
+| `vec2f` | 8 bytes  | 8                       |
+| `vec3f` | 12 bytes | 16                      |
+| `vec4f` | 16 bytes | 16                      |
+
+GPUs read memory in blocks, and this keeps a value from being split over two of them.
+
+The offset takes bytes 0 to 7. The color is a `vec4f`, so it can’t start at byte 8. It starts at 16, and the 8
+bytes in between are unused. They are called **padding**, and our list has to include them:
+
+```js
+const uniforms = new Float32Array([
+  0.3, 0.2, // offset
+  0, 0, // padding
+  0.42, 0.27, 0.78, 1.0, // color
+]);
+```
+
+The whole struct is also rounded up, to a multiple of the largest alignment in it. So there can be padding at the
+end too.
+
+Try it. This struct holds 28 bytes of data, but takes 48. Can you get it down to 32 with the same three types?
+
+<LayoutDemo />
+
+<details>
+<summary>Answer</summary>
+
+Swap `b` and `c`, so that the order is `vec2f`, `f32`, `vec4f`. The `f32` then fits into the gap after the
+`vec2f`. You can also put the `vec4f` first.
+
+</details>
+
+Watch out for `vec3f`. It’s only 12 bytes long, but starts at a multiple of 16. Set `a` to `f32` and `b` to
+`vec3f`, and there are 12 bytes of padding between them. The other way round, the `f32` fits right behind the
+`vec3f`, with no gap. This mistake is so common that many people avoid `vec3f` in uniforms, and use `vec4f`.
+
+If a color or a position is wrong and there’s no error, compare your list to the struct. WebGPU checks that the
+buffer is long enough, but it can’t know which number you meant for which field.
+
+## Two shapes in one frame
+
+One pipeline and one vertex buffer can now draw the same shape in many places and colors. But where do the second
+shape’s numbers go?
+
+It’s tempting to write to the buffer again between the two draws. Lesson 3 showed why that fails. `draw` only
+adds to a list of commands, and the GPU reads the buffer later, when all the writes are done. Both shapes would
+get the last numbers.
+
+So each draw needs its own place in memory. The simplest way is a second buffer and a second bind group. Then
+switch between the draws:
+
+```js
+pass.setBindGroup(0, bindGroup);
+pass.draw(3);
+pass.setBindGroup(0, bindGroup2);
+pass.draw(3);
+```
+
+The pipeline and the vertex buffer stay set, so there’s no need to repeat them. The second triangle covers the
+first one where they overlap, because it’s drawn later.
+
+### One buffer for many draws
+
+A screen can have hundreds of shapes, and creating a buffer for each is slow. Renderers put the numbers for all
+draws in one big buffer. A bind group can point to a part of it:
+
+```js
+{ binding: 0, resource: { buffer: bigBuffer, offset: 256, size: 32 } }
+```
+
+`offset` and `size` are in bytes. There’s an alignment rule here too: the offset must be a multiple of 256. So a
+second set of 32 bytes can’t start at 32. It starts at 256, and the space in between is unused.
+
+(256 always works. Some GPUs allow smaller steps, and WebGPU can tell you: a program may ask for a smaller
+`minUniformBufferOffsetAlignment`.)
+
+## Your turn
+
+This is the lesson’s program, with an offset and a color. It draws one triangle, and the target has two. Do the
+two `TODO`s in order:
+
+1. Add a field `scale: f32` to the struct. Multiply the position by it _before_ you add the offset, and set it to
+   1.5. The purple triangle grows. Where in the struct is there room for it?
+2. Draw a second triangle with the numbers in the comment. It needs its own list, buffer and bind group.
+
+<Exercise />
+
+<details>
+<summary>Solution</summary>
+
+**1. The scale.** After the offset, there are 8 bytes of padding. The scale fits there, so the color doesn’t move
+and the buffer stays 32 bytes long:
+
+```wgsl
+struct Draw {
+  offset: vec2f,
+  scale: f32,
+  color: vec4f,
+}
+```
+
+```js
+const uniforms = new Float32Array([
+  -0.3, 0.3, // offset
+  1.5, // scale
+  0, // padding
+  0.42, 0.27, 0.78, 1.0, // color
+]);
+```
+
+In the vertex shader, multiply first:
+
+```wgsl
+return vec4f(position * draw.scale + draw.offset, 0.0, 1.0);
+```
+
+You can also put `scale` last in the struct. Then it’s at byte 32, and the list needs three more numbers of
+padding after it, for 48 bytes in total.
+
+**2. The second triangle.** Copy the first one’s code, and change the names and the numbers:
+
+```js
+const uniforms2 = new Float32Array([
+  0.3, -0.4, // offset
+  0.75, // scale
+  0, // padding
+  0.1, 0.6, 0.4, 1.0, // color
+]);
+const uniformBuffer2 = device.createBuffer({
+  size: uniforms2.byteLength,
+  usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+});
+device.queue.writeBuffer(uniformBuffer2, 0, uniforms2);
+
+const bindGroup2 = device.createBindGroup({
+  layout: pipeline.getBindGroupLayout(0),
+  entries: [
+    { binding: 0, resource: { buffer: uniformBuffer2 } },
+  ],
+});
+```
+
+Then, after the first `pass.draw(3)`:
+
+```js
+pass.setBindGroup(0, bindGroup2);
+pass.draw(3);
+```
+
+</details>
+
+Then go further. Start each one from your solution:
+
+1. Move `color` to the top of the struct, above `offset`. Change the lists to match, so that the picture stays the
+   same.
+2. See the mistake from [Two shapes in one frame](#two-shapes-in-one-frame) for yourself. Add
+   `device.queue.writeBuffer(uniformBuffer, 0, uniforms2);` between the two draws, and use the first bind group for
+   both. Guess what you’ll see before you run it.
+3. Keep both triangles’ numbers in one buffer. Then try to start the second set at byte 32, and read the error.
+
+<details>
+<summary>Solutions</summary>
+
+**1. Color first.** The color takes bytes 0 to 15, the offset starts at 16 and the scale at 24. That’s 28 bytes,
+but the struct is rounded up to 32, so the padding is now at the end:
+
+```js
+const uniforms = new Float32Array([
+  0.42, 0.27, 0.78, 1.0, // color
+  -0.3, 0.3, // offset
+  1.5, // scale
+  0, // padding
+]);
+```
+
+Do the same for `uniforms2`. If you leave out the last 0, the buffer is too small and you get an error.
+
+**2. Writing between draws.** You see only the green triangle. Both draws ran, but both read the second set of
+numbers, so they drew the same triangle in the same place.
+
+**3. One buffer.** Replace both buffers and both bind groups with this:
+
+```js
+const bigBuffer = device.createBuffer({
+  size: 512,
+  usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+});
+device.queue.writeBuffer(bigBuffer, 0, uniforms);
+device.queue.writeBuffer(bigBuffer, 256, uniforms2);
+
+const bindGroup = device.createBindGroup({
+  layout: pipeline.getBindGroupLayout(0),
+  entries: [
+    { binding: 0, resource: { buffer: bigBuffer, offset: 0, size: 32 } },
+  ],
+});
+const bindGroup2 = device.createBindGroup({
+  layout: pipeline.getBindGroupLayout(0),
+  entries: [
+    { binding: 0, resource: { buffer: bigBuffer, offset: 256, size: 32 } },
+  ],
+});
+```
+
+With 32 instead of 256, WebGPU says that the offset isn’t a multiple of 256.
+
+</details>
+
+## Where this lives in Impeller
+
+When you draw a shape in one solid color, Impeller usually uses a pair of shaders much like yours:
+
+- [`solid_fill.vert`][vert] has one uniform, a matrix called `mvp`. It does the job of your offset and scale, and
+  can rotate too. Lesson 5 explains it.
+- [`solid_fill.frag`][frag] has one uniform, the color, and returns it.
+- [`SolidColorContents::Render`][solid] fills in the color. The matrix is added just before the draw.
+- [`HostBuffer::EmplaceUniform`][emplace] copies them into a big buffer that many draws share, each at an aligned
+  offset. The step depends on the GPU. In Metal, for example, Impeller uses [16 bytes on an iPhone and 256 on a
+  Mac][steps].
+- [`RenderPassVK::Draw`][draw] is the version for Vulkan. Vulkan’s name for a bind group is a **descriptor set**, and
+  Impeller sets up a new one for each draw.
+
+Nobody counts the padding by hand here either. `impellerc`, the shader compiler, [adds padding][padding] to the C++
+structs that it writes, so they match the shader’s.
+
+If you’ve written a custom fragment shader for Flutter, you’ve used uniforms before. `getUniformVec4('uColor')`
+on a `FragmentShader` finds one by its name, and `set` gives it a value. You never had to think about alignment,
+because Flutter handles it. On Vulkan, for example, [`RuntimeEffectContents::EmplaceUniform`][runtime] puts in the
+padding.
+
+[vert]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/shaders/solid_fill.vert
+[frag]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/shaders/solid_fill.frag
+[solid]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/contents/solid_color_contents.cc#L52-L75
+[emplace]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/core/host_buffer.h#L45-L64
+[steps]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/backend/metal/context_mtl.mm#L132-L136
+[draw]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/backend/vulkan/render_pass_vk.cc#L620-L650
+[padding]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/compiler/reflector.cc#L955-L969
+[runtime]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/contents/runtime_effect_contents.cc#L28-L70
+
+## Next: coordinates
+
+You can now place a shape anywhere with a few numbers. But those numbers are still in clip space, from −1 to 1 with
+y pointing up. A UI engineer wants to say “16 pixels from the left”. And an offset and a scale can’t rotate
+anything.
+
+In the next lesson, one uniform solves both: a matrix.

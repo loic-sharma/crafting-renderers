@@ -1,3 +1,4 @@
+import { added, joinLines, old, type Lines } from '../../components/program-lines';
 import { SETUP as FIRST_SETUP } from '../first-triangle/program';
 import { CORNERS } from './corners';
 
@@ -74,15 +75,6 @@ const program = (vertices: string, cornerLayout: string) =>
 export const PROGRAM = program(VERTICES, LAYOUT);
 /** As the exercise starts: a buffer of positions, without colors. */
 export const STARTER_PROGRAM = program(STARTER_VERTICES, STARTER_LAYOUT);
-
-/** Some whole lines of code, and whether they are new since lesson 2. */
-export interface Lines {
-  code: string;
-  isNew: boolean;
-}
-const old = (code: string): Lines => ({ code, isNew: false });
-const added = (code: string): Lines => ({ code, isNew: true });
-export const joinLines = (parts: Lines[]) => parts.map(({ code }) => code).join('\n');
 
 const [PIPELINE_START, VERTEX_STAGE, PIPELINE_END] = PIPELINE.split(/\n(  vertex: .*)\n/) as [
   string,

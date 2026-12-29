@@ -1,0 +1,162 @@
+---
+// Where a struct's fields land in memory. It needs no GPU, so it has no fallback image.
+import { describeLayout, START, type FieldType, rowsOf, TYPES } from './layout';
+
+const names = ['a', 'b', 'c'];
+---
+
+<figure class="layout-demo" id="figure-layout">
+  <div class="pair">
+    <div>
+      <h3>The struct</h3>
+      <div class="struct">
+        <span>struct Example {'{'}</span>
+        {
+          names.map((name, i) => (
+            <label>
+              {name}:
+              <select data-field={i}>
+                {(Object.keys(TYPES) as FieldType[]).map((type) => (
+                  <option value={type} selected={type === START[i]}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))
+        }
+        <span>{'}'}</span>
+      </div>
+    </div>
+    <div>
+      <h3>In memory: 16 bytes per row</h3>
+      <div class="rows" data-rows aria-hidden="true">
+        {
+          rowsOf(START).map((cells, row) => (
+            <div class="row">
+              <span class="start">{row * 16}</span>
+              {cells.map(({ field, text }) => (
+                <span class="cell" data-of={field}>
+                  {text}
+                </span>
+              ))}
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+  <p class="status" data-summary role="status">{describeLayout(START)}</p>
+  <figcaption>
+    Each box is 4 bytes, one number. The number on the left is the byte that the row starts at. The
+    striped boxes are padding.
+  </figcaption>
+</figure>
+
+<script>
+  import { describeLayout, rowsOf, type FieldType } from './layout';
+
+  const root = document.querySelector<HTMLElement>('#figure-layout')!;
+  const selects = [...root.querySelectorAll<HTMLSelectElement>('[data-field]')];
+
+  function update() {
+    const fields = selects.map((select) => select.value as FieldType);
+    const span = (className: string, text: string) => {
+      const element = document.createElement('span');
+      element.className = className;
+      element.textContent = text;
+      return element;
+    };
+    root.querySelector('[data-rows]')!.replaceChildren(
+      ...rowsOf(fields).map((cells, i) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.append(
+          span('start', String(i * 16)),
+          ...cells.map(({ field, text }) => {
+            const cell = span('cell', text);
+            cell.dataset.of = field;
+            return cell;
+          }),
+        );
+        return row;
+      }),
+    );
+    root.querySelector('[data-summary]')!.textContent = describeLayout(fields);
+  }
+  selects.forEach((select) => select.addEventListener('change', update));
+  // A browser may restore earlier choices when the page is reloaded.
+  update();
+</script>
+
+<style>
+  .layout-demo {
+    margin: 2rem 0;
+  }
+  h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+  }
+  .struct {
+    display: grid;
+    justify-items: start;
+    gap: 0.5rem;
+    font: 0.9375rem/1.5 var(--mono);
+  }
+  .struct label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding-left: 1.5rem;
+  }
+  select {
+    padding: 0.3rem 0.5rem;
+    border: 1px solid var(--control-line);
+    border-radius: 6px;
+    background: var(--page);
+    color: var(--text);
+    font: 1rem/1.4 var(--mono);
+  }
+  .rows {
+    /* Room for the most rows there can be, so that the page doesn't jump. */
+    min-height: 8.5rem;
+    font: 0.875rem/1.5 var(--mono);
+  }
+  .rows :global(.row) {
+    display: grid;
+    grid-template-columns: 2.25rem repeat(4, minmax(0, 1fr));
+    align-items: center;
+  }
+  .rows :global(.start) {
+    color: var(--muted);
+  }
+  .rows :global(.cell) {
+    height: 2.75rem;
+    margin: 0 -1px -1px 0;
+    border: 1px solid var(--control-line);
+    line-height: 2.65rem;
+    text-align: center;
+  }
+  .rows :global([data-of='a']) {
+    background: light-dark(#e6defa, #46347a);
+  }
+  .rows :global([data-of='b']) {
+    background: light-dark(#d3efe0, #1f5a40);
+  }
+  .rows :global([data-of='c']) {
+    background: light-dark(#fde3c4, #6e4718);
+  }
+  .rows :global([data-of='padding']) {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--panel) 0 5px,
+      var(--line) 5px 7px
+    );
+  }
+  figcaption {
+    max-width: 68ch;
+    margin-top: 0.75rem;
+    color: var(--muted);
+    font-size: 0.925rem;
+  }
+</style>
