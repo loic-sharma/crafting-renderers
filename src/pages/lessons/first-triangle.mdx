@@ -12,24 +12,24 @@ import { link } from '../../link';
 
 export const words = link('lessons/how-a-gpu-draws/#the-words-to-know');
 
-Last lesson you wrote a shader, and a triangle changed color. But the page did everything around it: it
-found the GPU, connected it to the canvas, and told it what to draw. Without that, your shader is only text,
-and the canvas stays empty.
+In lesson 1, you wrote a shader and changed a triangle’s color. The page handled everything else: finding a
+GPU, connecting it to the canvas, and telling the GPU what to draw. Without that setup, a shader is just
+text, and the canvas stays empty.
 
-In this lesson you’ll write that program yourself. It takes about 30 lines of JavaScript, and every renderer
-has some version of them.
+In this lesson, you’ll write that program yourself. It takes about 30 lines of JavaScript, and every renderer
+has its own version of these steps.
 
 ## The idea: set up once, then draw every frame
 
 A GPU program has two halves:
 
 1. **Set up.** Get hold of the GPU, connect it to the canvas, compile the shaders and create the
-   pipeline. This is slow, so it happens once.
-2. **Draw.** Record a list of commands and submit it. This is fast, and it happens again for every frame.
+   pipeline. This work is slow, so it happens once.
+2. **Draw.** Record a list of commands and submit it. This is fast, and repeats for every frame.
 
-Here is the whole program. You don’t need to understand every line yet: the sections after it go through
-the code piece by piece. For now, press **Play**, or go through it one step at a time. It draws two frames,
-so watch which half runs twice.
+Here is the whole program. You don’t need to understand every line yet: the sections below walk through it
+piece by piece. For now, press **Play**, or step through it one part at a time. It draws two frames, so
+watch which half runs twice.
 
 <details>
 <summary>Reminder: what are a pipeline and a render pass?</summary>
@@ -37,13 +37,13 @@ so watch which half runs twice.
 - A **pipeline** is the settings for drawing: which two shaders to run, and what to do with the results.
 - A **render pass** is a group of draws that go into the same image. Starting one can also clear the image.
 
-Lesson 1 explains these and a few more in <a href={words}>the words to know</a>.
+Lesson 1 explains these and a few other terms in <a href={words}>the words to know</a>.
 
 </details>
 
 <ProgramDemo />
 
-The commands follow the same path as in lesson 1. What’s new is the first half, and the actual code.
+The drawing commands follow the same path as in lesson 1. What’s new is the setup half and the code itself.
 Let’s break it down, step by step.
 
 ## Get hold of the GPU
@@ -53,12 +53,12 @@ const adapter = await navigator.gpu.requestAdapter();
 const device = await adapter.requestDevice();
 ```
 
-An **adapter** stands for a GPU the browser can use. You can ask what it supports, but not draw with it.
-A **device** is your own connection to that GPU. Nearly everything else is created from it: shaders,
+An **adapter** represents a GPU the browser can use. You can ask what it supports, but you can’t draw with it
+directly. A **device** is your connection to that GPU. Nearly everything else is created from it: shaders,
 pipelines and lists of commands.
 
-Both calls return a promise, so the code waits with `await`. If there is no GPU to use, `requestAdapter`
-returns `null`. A real app has to check for that.
+Both calls return a promise, so the code waits with `await`. If no GPU is available, `requestAdapter` returns
+`null`. A real app has to check for that.
 
 ## Connect it to the canvas
 
@@ -68,19 +68,19 @@ const format = navigator.gpu.getPreferredCanvasFormat();
 context.configure({ device, format });
 ```
 
-In JavaScript, `{ device, format }` is short for `{ device: device, format: format }`. You’ll see this short
-form a few more times.
+In JavaScript, `{ device, format }` is short for `{ device: device, format: format }`. You’ll see this
+shorthand a few more times.
 
-A canvas doesn’t have one fixed image. For each frame, `context.getCurrentTexture()` hands you an image to
-draw into, and the browser puts it on screen once your code is done. A **texture** is the GPU’s word for
-an image.
+A canvas doesn’t have a single fixed image. On the GPU, an image is called a **texture**. For each frame,
+`context.getCurrentTexture()` will hand you a texture to draw into, and the browser puts it on screen once
+the frame is drawn.
 
-You might also hear the term **swapchain**: a small set of images that take turns, one on screen while the
-next is drawn. WebGPU manages it for you, so there is no call to show the image.
+You might also hear this called a **swapchain**: a small set of images that take turns, with one on screen
+while the next is being drawn. WebGPU manages it for you, so there’s no separate call to show the image.
 
-The **format** says how a pixel is stored. The preferred one is either `rgba8unorm` or `bgra8unorm`. Both
-store four numbers of 8 bits each, in a different order. You still write red first in your shaders, and
-the GPU puts the numbers in the right order.
+The **format** describes how each pixel is stored. The preferred format is either `rgba8unorm` or
+`bgra8unorm`. Both store four 8-bit numbers per pixel, differing only in whether red or blue comes first.
+Either way, you still write red first in your shaders, and the GPU puts the numbers in the right order.
 
 ## The shaders
 
@@ -88,13 +88,13 @@ the GPU puts the numbers in the right order.
 const module = device.createShaderModule({ code: shader });
 ```
 
-`shader` is a string of WGSL. The device compiles it while your program runs. One string can hold
+`shader` is a string of WGSL. The device checks and compiles it while your program runs. One string can hold
 several shaders, and ours holds two:
 
-- A **fragment shader**, which returns the color of one pixel. In lesson 1, you edited one of these. This one
-  returns the same purple for every pixel.
-- A **vertex shader**, which returns the position of one corner. In lesson 1, the page had its own. Now you
-  need one too.
+- A **fragment shader**, which returns the color of one pixel. You edited one in lesson 1; this one returns
+  the same purple for every pixel.
+- A **vertex shader**, which returns the position of one corner. In lesson 1, the page provided it for you.
+  Now it’s part of your program too.
 
 Here is the vertex shader:
 
@@ -112,34 +112,34 @@ fn vertexMain(
 }
 ```
 
-Our program calls `pass.draw(3)`, which asks for 3 corners. So the GPU runs this shader three times, once for
-each corner. Each run gets a different `index`: 0, 1 or 2. (`u32` is a whole number that can’t be negative.)
-The shader looks up that corner in a list and returns its position. So the points are **hard-coded**: they
-are part of the shader’s text.
+When our program calls `pass.draw(3)`, it asks for 3 corners, so the GPU runs this shader three times, once
+for each corner. Each run gets a different `index`: 0, 1 or 2 (`u32` is a whole number that can’t be
+negative). The shader looks up that corner in the `corners` array and returns its position. Because the
+points are written directly into the shader’s text, they’re **hard-coded**.
 
-The position has four numbers:
+The returned position (`vec4f`) has four numbers:
 
-- The first two are x and y.
-- The third is depth, which can decide what ends up in front. For now, we’ll use 0. We’ll revisit this in
+- The first two are x and y, taken from `corners[index]`.
+- The third is depth, which can decide what ends up in front. We’ll use `0.0` for now and revisit it in
   lesson 14.
-- The fourth is called w. The GPU divides the other three by it, which is how 3D scenes make distant things
-  look smaller. Dividing by 1 changes nothing, so we use 1. Lesson 5 comes back to it.
+- The fourth is called w. The GPU divides the other three numbers by it, which is how 3D scenes make distant
+  things look smaller. Dividing by `1.0` changes nothing, so we use `1.0` and leave w for lesson 5.
 
 ### Clip space
 
-These positions aren’t in pixels. The vertex shader answers in **clip space**, where the image always
-goes from −1 to 1, however many pixels it has:
+These positions aren’t in pixels. The vertex shader returns coordinates in **clip space**, where x and y
+always run from −1 to 1, regardless of how many pixels wide or tall the image is:
 
 - The center is (0, 0).
-- x goes from −1 at the left edge to 1 at the right edge.
-- y goes from −1 at the bottom to 1 at the top. That’s the opposite of Flutter, where y grows down.
+- x runs from −1 at the left edge to 1 at the right edge.
+- y runs from −1 at the bottom to 1 at the top, the opposite of Flutter, where y grows downward.
 
-Drag the corners and watch the numbers:
+Drag the corners and watch the shader’s numbers update:
 
 <ClipDemo />
 
-Whatever lies outside −1 to 1 is cut off, or _clipped_, which is where the name comes from. In lesson 5
-we’ll convert from Flutter’s coordinates, so that you can stop thinking in these.
+Anything outside −1 to 1 is cut off, or _clipped_, which is where the name comes from. In lesson 5, we’ll
+convert from Flutter’s coordinates so you won’t have to think in clip space.
 
 ## The pipeline
 
@@ -151,21 +151,21 @@ const pipeline = device.createRenderPipeline({
 });
 ```
 
-A pipeline ties everything together before the first draw:
+A pipeline ties these pieces together before the first draw:
 
-- `vertex` and `fragment` say where the two shaders are. Our module has one of each, so WebGPU can tell
-  which is which.
-- `targets` lists the images the fragment shader writes to. We have one, and its format has to match the
+- `vertex` and `fragment` point to the two shaders. Our module has only one of each, so WebGPU can tell
+  which function is which.
+- `targets` lists the textures the fragment shader writes to. We have one, and its format has to match the
   canvas.
-- `layout` describes the data a shader reads from outside. Ours reads none, and `"auto"` means “work it out
-  from the shaders”. We’ll need it in lesson 4.
+- `layout` describes any outside data the shaders read. Ours read none, and `"auto"` tells WebGPU to work it
+  out from the shaders. Lesson 4 puts this to use.
 
-Everything else has a default. For example, every three corners make a triangle. Lesson 12 changes many
+Everything else uses a default. For example, every three corners form a triangle. Lesson 12 changes many
 more of these settings.
 
-Creating a pipeline is slow because the browser checks all of it, and the graphics driver may compile the
-shaders again for your exact GPU. Do that in the middle of an animation and you can miss a frame.
-Lesson 27 is about avoiding it.
+Creating a pipeline is slow because the browser validates every setting, and the graphics driver may finish
+compiling the shaders for your specific GPU. Doing that in the middle of an animation can cause a dropped
+frame. Lesson 27 covers how to avoid it.
 
 ## Record and submit
 
@@ -189,30 +189,30 @@ function drawFrame(background) {
 }
 ```
 
-The **command encoder** writes the list of commands. `beginRenderPass` starts a group of draws that go into
-the same image:
+The **command encoder** records the list of commands. `beginRenderPass` starts a group of draws that target
+the same texture:
 
-- `view` is the image to draw into. A _view_ is a way of looking at a texture. Here it’s simply the whole
-  thing.
-- `loadOp: "clear"` means “fill it with `clearValue` first”. The alternative, `"load"`, keeps what was
-  there.
+- `view` is the texture to draw into. A _view_ is a way of looking at a texture; here it’s simply the whole
+  texture.
+- `loadOp: "clear"` means “fill it with `clearValue` first”. The alternative, `"load"`, keeps whatever was
+  already there.
 - `storeOp: "store"` means “keep the result when the pass ends”. We want to see it, so we keep it.
 
-Then come the commands from lesson 1. `setPipeline` stays in effect until you set another, and `draw(3)` runs
-the vertex shader for 3 corners. `pass.end()` closes the pass.
+Next come the commands from lesson 1. `setPipeline` stays in effect until you set another, and `draw(3)`
+records a draw of 3 corners. `pass.end()` closes the pass.
 
-`encoder.finish()` turns the list into a **command buffer**, which can’t be changed any more. `submit` puts
-it in the queue. Until that line, the GPU has heard nothing about this frame.
+`encoder.finish()` turns the list into a **command buffer**, which can no longer be changed. `submit` puts it
+in the queue. Until that line, the GPU has heard nothing about this frame.
 
-An encoder is used up once it’s finished, so each frame makes a new one. The pipeline stays the same
-across frames.
+An encoder can’t be reused once finished, so each frame creates a new one. The pipeline stays the same across
+frames.
 
 <details>
 <summary>What calls drawFrame?</summary>
 
-Here, one line at the end of the program does. An animation would call it once per refresh, by asking the
-browser with `requestAnimationFrame`. That’s the browser’s version of Flutter’s `scheduleFrame`: you ask for
-one frame, and ask again if you need another.
+In this program, a single line at the end calls it once. An animation would call it once per refresh by
+asking the browser with `requestAnimationFrame`. That’s the browser’s equivalent of Flutter’s
+`scheduleFrame`: you request one frame, and request another only if you need one.
 
 If nothing changes, don’t call it. The last image stays on screen, and the GPU can rest.
 
@@ -220,29 +220,29 @@ If nothing changes, don’t call it. The last image stays on screen, and the GPU
 
 ## When nothing shows up
 
-Sooner or later you’ll get an empty canvas with no exception. That’s because most mistakes in WebGPU don’t
-throw. The browser checks your commands somewhere else, often after your code has moved on. If it finds a
-mistake, it drops that work and writes an error to the browser’s console.
+Sooner or later you’ll end up with an empty canvas and no thrown exception. Most WebGPU mistakes don’t throw
+in JavaScript: the browser validates your commands asynchronously, often after your code has moved on. When
+it finds a mistake, it drops that work and logs an error to the browser console.
 
-So look at the console first. Then look at the canvas, which tells you how far you got:
+Check the console first. Then look at the canvas, which tells you how far your program got:
 
 | You see             | What happened                                                         |
 | ------------------- | --------------------------------------------------------------------- |
-| Nothing, or black   | No commands ran. They weren’t submitted, or contained a mistake.      |
-| Only the background | The pass ran, but nothing was drawn, or the triangle is out of view. |
+| Nothing, or black   | No commands ran. They weren’t submitted, or they contained a mistake. |
+| Only the background | The pass ran, but nothing was drawn, or the triangle is out of view.  |
 | A triangle          | Everything ran.                                                       |
 
-The exercise below shows you these errors on the page.
+The exercise below displays these errors right on the page.
 
 ## Your turn
 
-This program does all of the set-up, but its frame isn’t finished. The canvas is black: the program took an
-image to draw into, and never submitted anything.
+This program handles all of the setup, but its frame isn’t finished. The canvas is black because the program
+got a texture to draw into and never submitted any commands.
 
 Fix the three `TODO`s, one at a time:
 
 1. In `drawFrame`, finish the list of commands and submit it. You should see the background.
-2. Between `beginRenderPass` and `pass.end()`, choose the pipeline and draw 3 corners. You should see a
+2. Between `beginRenderPass` and `pass.end()`, set the pipeline and draw 3 corners. You should see a
    triangle.
 3. In the vertex shader, move the corners to match the target.
 
@@ -259,7 +259,7 @@ pass.end();
 device.queue.submit([encoder.finish()]);
 ```
 
-The target’s corners are three corners of the canvas. Their order doesn’t matter here.
+The target uses three of the canvas’s corners. Their order doesn’t matter here.
 
 ```wgsl
 var corners = array(
@@ -273,23 +273,23 @@ var corners = array(
 
 Then go further:
 
-1. Fill the whole canvas, by adding a second triangle to the list.
+1. Fill the whole canvas by adding a second triangle to the array.
 2. Give the second triangle its own color. This one is harder, so here are some hints:
-   - Write a second fragment shader for the new color, and a second vertex shader for the new corners.
-   - A pipeline has only one shader of each kind, so you’ll need a second pipeline.
-   - The string now holds two vertex shaders and two fragment shaders, so each pipeline has to name the
-     ones it wants. `entryPoint` does that: `vertex: { module, entryPoint: "vertexMain" }`. It works the
+   - Write a second fragment shader for the new color and a second vertex shader for the new corners.
+   - A pipeline holds only one shader of each kind, so you’ll need a second pipeline.
+   - Because the shader string now holds two vertex shaders and two fragment shaders, each pipeline has to
+     name the ones it wants using `entryPoint`: `vertex: { module, entryPoint: "vertexMain" }`. It works the
      same way for `fragment`.
-   - One render pass can use several pipelines. Set the first and draw, then set the second and draw again.
+   - One render pass can switch between pipelines: set the first and draw, then set the second and draw again.
 3. Break it on purpose. Change the pipeline’s `targets` to `[{ format: "r8unorm" }]`, or remove
    `pass.end()`, and read the error.
-4. Delete the program and write it again, looking at this page as little as you can.
+4. Delete the program and rewrite it from memory, looking back at this page as little as you can.
 
 <details>
 <summary>Solutions for 1 and 2</summary>
 
-A rectangle is two triangles that share two corners. Add these to the list, and change the draw to
-`pass.draw(6)`:
+A rectangle is two triangles that share two corners. Add these three corners to the array, and change the
+draw call to `pass.draw(6)`:
 
 ```wgsl
 vec2f(-1.0, 1.0),
@@ -297,8 +297,8 @@ vec2f(1.0, -1.0),
 vec2f(1.0, 1.0),
 ```
 
-For a second color, add two more shaders below the others. If your first list still has 6 corners, you can
-leave it: `draw(3)` only uses the first three.
+For a second color, add two more shaders below the existing ones. If your first array still has 6 corners,
+you can leave it as is: `draw(3)` only uses the first three.
 
 ```wgsl
 @vertex
@@ -335,7 +335,7 @@ const green = device.createRenderPipeline({
 });
 ```
 
-Then draw one triangle with each, in the same render pass:
+Then draw one triangle with each pipeline in the same render pass:
 
 ```js
 pass.setPipeline(purple);
@@ -344,16 +344,16 @@ pass.setPipeline(green);
 pass.draw(3);
 ```
 
-You can also do it without a second vertex shader. Keep all 6 corners in the first list, let both pipelines
-use `vertexMain`, and change the second draw:
+You can also do this without a second vertex shader. Keep all 6 corners in the first array, let both
+pipelines use `vertexMain`, and change the second draw call:
 
 ```js
 pass.draw(3, 1, 3);
 ```
 
-The first number is how many corners to draw. The second is how many copies, and 1 is the default. The third
-is the corner to start at. So this time the vertex shader gets an `index` of 3, 4 and 5 instead of 0, 1 and 2,
-and looks up the second half of the list.
+The first argument is how many corners to draw. The second is how many copies to draw (1 is the default). The
+third is the corner index to start at. On this draw, the vertex shader receives an `index` of 3, 4 and 5
+instead of 0, 1 and 2, reading the second half of the array.
 
 </details>
 
@@ -372,13 +372,13 @@ Impeller has the same two halves, with a counterpart for nearly every line you w
 | `beginRenderPass`               | [`CommandBuffer::CreateRenderPass`][pass] |
 | `submit`                        | [`CommandQueue::Submit`][submit]     |
 
-Two things are different:
+Two things work differently:
 
-- **Shaders are compiled ahead of time.** There is no `createShaderModule` with a string. A tool called
-  [`impellerc`][impellerc] translates Impeller’s own shaders while the engine is built, so your app ships
-  with the result.
-- **Common pipelines are created up front.** [`CreateDefaultPipelines`][defaults] asks for them when the
-  renderer starts, with the ones most likely to be needed first.
+- **Shaders are compiled ahead of time.** There is no `createShaderModule` call with a source string at
+  runtime. A tool called [`impellerc`][impellerc] translates Impeller’s shaders while the engine is built, so
+  your app ships with the result.
+- **Common pipelines are created up front.** [`CreateDefaultPipelines`][defaults] requests them when the
+  renderer starts, beginning with the ones most likely to be needed first.
 
 [pick]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/backend/vulkan/context_vk.cc#L58-L67
 [device]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/backend/vulkan/context_vk.cc#L397-L415
@@ -393,9 +393,10 @@ Two things are different:
 
 ## Next: vertex buffers
 
-Your triangle’s corners are baked into its shader, so moving one means building a new pipeline. The clip
-space demo did that every time you dragged a corner. That’s too slow for a UI, where thousands of corners can
-move in every frame.
+Your triangle’s corners are still baked into its shader, so moving one means compiling a new shader and
+building a new pipeline. The clip space demo did that every time you dragged a corner. That’s far too slow
+for a UI, where thousands of corners can move every frame.
 
-In the next lesson, <a href={link('lessons/vertex-buffers/')}>Vertex buffers</a>, the points move into memory
-that the shader reads. Then one pipeline can draw any triangle, and each corner can have a color of its own.
+In the next lesson, <a href={link('lessons/vertex-buffers/')}>Vertex buffers</a>, the points move into GPU
+memory that the shader reads. Once they’re there, a single pipeline can draw any triangle, and each corner
+can have its own color.

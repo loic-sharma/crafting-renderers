@@ -56,8 +56,8 @@ ${callFrame('gray')}
 /** The program as the exercise starts: it runs, but submits nothing. */
 export const STARTER_PROGRAM = PROGRAM.replace(
   CHOOSE_AND_DRAW,
-  '  // TODO: choose the pipeline, then draw 3 corners.',
-).replace(SUBMIT, '  // TODO: finish the list, and submit it.');
+  '  // TODO: set the pipeline, then draw 3 corners.',
+).replace(SUBMIT, '  // TODO: finish the command list and submit it.');
 
 /** Both shaders. Each corner is an x and a y in clip space, written as WGSL numbers. */
 export const triangleWgsl = (corners: [string, string][], note = '') => `@vertex
