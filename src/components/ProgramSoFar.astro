@@ -1,12 +1,22 @@
 ---
-// The code is outside the figure, so that it also shows without WebGPU.
-import GpuFigure from '../../components/GpuFigure.astro';
-import fallback from './fallback-so-far.png';
-import { PROGRAM_SO_FAR, SHADERS_SO_FAR } from './program';
+// A lesson's whole program, with its new lines marked, beside what it draws. The code is
+// outside the figure, so that it also shows without WebGPU.
+import type { ImageMetadata } from 'astro';
+import GpuFigure from './GpuFigure.astro';
+import type { Lines } from './program-lines';
+
+interface Props {
+  program: Lines[];
+  shaders: Lines[];
+  fallback: ImageMetadata;
+  alt: string;
+  caption: string;
+}
+const { program, shaders, fallback, alt, caption } = Astro.props;
 
 const listings = [
-  { name: 'Program (JavaScript)', lines: PROGRAM_SO_FAR },
-  { name: 'Shaders (WGSL)', lines: SHADERS_SO_FAR },
+  { name: 'Program (JavaScript)', lines: program },
+  { name: 'Shaders (WGSL)', lines: shaders },
 ];
 ---
 
@@ -26,10 +36,10 @@ const listings = [
     }
   </div>
   <div class="image">
-    <GpuFigure name="so-far" {fallback} alt="A flat purple triangle on light gray.">
+    <GpuFigure name="so-far" {fallback} {alt}>
       <h3>The canvas</h3>
       <div class="stage"><canvas width="600" height="600" aria-hidden="true"></canvas></div>
-      <Fragment slot="caption">What this program draws. You can edit it in the exercise.</Fragment>
+      <Fragment slot="caption">{caption}</Fragment>
     </GpuFigure>
   </div>
 </div>

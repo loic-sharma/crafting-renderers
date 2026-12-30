@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { joinLines } from '../src/components/program-lines';
 import {
-  joinLines,
   PROGRAM,
   PROGRAM_SO_FAR,
   SHADERS_SO_FAR,

@@ -81,6 +81,13 @@ if (await open('vertex-buffers')) {
   await capture('exercise', 2, exercisePanels);
 }
 
+if (await open('uniforms')) {
+  // The numbers are half of what this one shows.
+  await capture('move', 1, [{ stage: '[data-figure="move"] .pair' }]);
+  await capture('so-far', 1, [{ stage: '[data-figure="so-far"] .stage' }]);
+  await capture('exercise', 2, exercisePanels);
+}
+
 if (await open('stencil-then-cover')) {
   await capture('flaw', 2, [
     { stage: '[data-figure="flaw"] .stage >> nth=0' },

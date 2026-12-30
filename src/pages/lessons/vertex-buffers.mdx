@@ -5,10 +5,12 @@ title: Vertex buffers
 description: Move points and colors out of the shader and into memory, and let the GPU mix the colors in between.
 ---
 
+import ProgramSoFar from '../../components/ProgramSoFar.astro';
 import BufferDemo from '../../lessons/vertex-buffers/BufferDemo.astro';
 import Exercise from '../../lessons/vertex-buffers/Exercise.astro';
 import MixDemo from '../../lessons/vertex-buffers/MixDemo.astro';
-import ProgramSoFar from '../../lessons/vertex-buffers/ProgramSoFar.astro';
+import fallbackSoFar from '../../lessons/vertex-buffers/fallback-so-far.png';
+import { PROGRAM_SO_FAR, SHADERS_SO_FAR } from '../../lessons/vertex-buffers/program';
 import { link } from '../../link';
 
 export const second = link('lessons/first-triangle/');
@@ -151,7 +153,13 @@ buffer and draw, set the next buffer and draw again.
 
 Here is everything together. The marked lines are new since lesson 2. The rest you’ve written before:
 
-<ProgramSoFar />
+<ProgramSoFar
+  program={PROGRAM_SO_FAR}
+  shaders={SHADERS_SO_FAR}
+  fallback={fallbackSoFar}
+  alt="A flat purple triangle on light gray."
+  caption="What this program draws. You can edit it in the exercise."
+/>
 
 ## Add a color to each corner
 
@@ -399,4 +407,4 @@ Most shapes in a UI have one color, not one for each corner. Yet our buffer repe
 corner, and to fade a shape out you’d have to rewrite all of them. Moving a whole shape is just as wasteful:
 the same distance is added to every point.
 
-In the next lesson, a draw gets values that all of its corners and pixels share.
+In the next lesson, <a href={link('lessons/uniforms/')}>Uniforms</a>, a draw gets values that all of its corners and pixels share.

@@ -32,6 +32,7 @@ too. Don't write "waiting for review" or leave this for a later pull request.
 - `src/gpu/figure.ts`, `src/components/GpuFigure.astro`: starting a live figure, and its fallback image.
 - `src/components/ExerciseFigure.astro`, `src/editor/exercise.ts`: an exercise's editors, errors and verdict.
 - `src/components/Stepper.astro`, `stepper.ts`, `drag-point.ts`: step controls and draggable points.
+- `src/components/ProgramSoFar.astro`, `program-lines.ts`: a lesson's whole program, its new lines marked.
 - `src/editor/run-program.ts`: runs a whole WebGPU program that a reader wrote, and catches its errors.
 - `src/editor/highlight.ts`: syntax coloring for the code editors.
 - `src/link.ts`: use this for every link between pages, not a relative address.

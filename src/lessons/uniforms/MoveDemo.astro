@@ -1,0 +1,117 @@
+---
+import GpuFigure from '../../components/GpuFigure.astro';
+import fallback from './fallback-move.png';
+import { COLOR, OFFSET, STAR_CORNERS } from './star';
+
+const rows = [
+  { name: 'offset', values: OFFSET, parts: ['x', 'y'] },
+  { name: 'color', values: COLOR, parts: ['red', 'green', 'blue', 'alpha'] },
+];
+---
+
+<GpuFigure
+  name="move"
+  {fallback}
+  alt="A purple star. Beside it, its two buffers. The vertex buffer has 30 corners in 240 bytes. The uniform buffer has an offset, x −0.3 and y 0.2, and a color, 0.42, 0.27, 0.78 and 1."
+>
+  <div class="pair">
+    <div>
+      <h3>The canvas</h3>
+      <div class="stage"><canvas aria-hidden="true"></canvas></div>
+      <p class="hint" id="move-hint">
+        Drag the star’s center, or focus it and press the arrow keys. Hold Shift for bigger steps.
+      </p>
+    </div>
+    <div class="memory">
+      <h3>Vertex buffer: one entry per corner</h3>
+      <p class="corners">{STAR_CORNERS} corners × 8 bytes = {STAR_CORNERS * 8} bytes</p>
+      <h3>Uniform buffer: shared by all corners and pixels</h3>
+      <dl>
+        {
+          rows.map(({ name, values, parts }) => (
+            <div>
+              <dt>{name}</dt>
+              {values.map((value, k) => (
+                <dd data-value={name}>
+                  <small>{parts[k]}</small>
+                  <span>{String(value).replace('-', '−')}</span>
+                </dd>
+              ))}
+            </div>
+          ))
+        }
+      </dl>
+      <label class="colors">
+        <input type="color" />
+        Color
+      </label>
+      <p class="status" data-count role="status"></p>
+    </div>
+  </div>
+  <Fragment slot="caption">The highlighted numbers were replaced by the last write.</Fragment>
+</GpuFigure>
+
+<script>
+  import './move-demo';
+</script>
+
+<style>
+  .memory {
+    min-width: 0;
+  }
+  .corners {
+    margin: 0 0 1.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    font: 0.875rem/1.5 var(--mono);
+  }
+  dl {
+    margin: 0;
+    font: 0.875rem/1.5 var(--mono);
+  }
+  dl > div {
+    display: grid;
+    grid-template-columns: 4rem repeat(4, minmax(0, 1fr));
+    align-items: end;
+    margin-bottom: 0.6rem;
+  }
+  dt {
+    padding-bottom: 0.35rem;
+  }
+  dd {
+    margin: 0;
+    text-align: center;
+  }
+  dd small {
+    display: block;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  dd span {
+    display: block;
+    padding: 0.35rem 0.1rem;
+    border: 1px solid var(--line);
+  }
+  dd:global(.changed) span {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    font-weight: 700;
+  }
+  .colors {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+    font-size: 0.95rem;
+  }
+  .colors input {
+    width: 2.5rem;
+    height: 2rem;
+    padding: 0.15rem;
+    border: 1px solid var(--control-line);
+    border-radius: 6px;
+    background: var(--page);
+  }
+</style>
