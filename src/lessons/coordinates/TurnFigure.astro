@@ -1,0 +1,97 @@
+---
+// Where the two arrows land after a turn. A still drawing, so it needs no GPU and no fallback.
+const [cos, sin] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+const R = 100;
+const x = { x: R * cos, y: R * sin };
+const y = { x: -R * sin, y: R * cos };
+---
+
+<figure id="figure-turn">
+  <svg
+    viewBox="-136 -28 306 146"
+    role="img"
+    aria-label="Two arrows of length 1, turned clockwise by an angle. The x arrow ends cos to the right and sin down. The y arrow ends sin to the left and cos down."
+  >
+    <path class="before" d={`M0 0H${R}M0 0V${R}`}></path>
+    <path class="leg x" d={`M0 0H${x.x}V${x.y}`}></path>
+    <path class="leg y" d={`M0 0V${y.y}H${y.x}`}></path>
+    <path class="angle" d={`M34 0A34 34 0 0 1 ${34 * cos} ${34 * sin}`}></path>
+    <path class="arrow x" d={`M0 0L${x.x} ${x.y}`}></path>
+    <path class="arrow y" d={`M0 0L${y.x} ${y.y}`}></path>
+    <circle class="x" cx={x.x} cy={x.y} r="4"></circle>
+    <circle class="y" cx={y.x} cy={y.y} r="4"></circle>
+    <circle class="origin" r="4"></circle>
+    <text x={x.x / 2} y="-7" text-anchor="middle">cos</text>
+    <text x={x.x + 6} y={x.y / 2 + 3}>sin</text>
+    <text x="6" y={y.y * 0.72}>cos</text>
+    <text x={y.x / 2} y={y.y + 14} text-anchor="middle">sin</text>
+    <text x="41" y="14" class="small">angle</text>
+    <text x={x.x + 8} y={x.y + 14} class="name">(cos, sin)</text>
+    <text x={y.x - 4} y={y.y - 8} text-anchor="end" class="name">(−sin, cos)</text>
+  </svg>
+  <figcaption>The arrows after a turn. The dotted lines show where they were before.</figcaption>
+</figure>
+
+<style>
+  figure {
+    --x-arrow: #0b62c4;
+    --y-arrow: #c24a00;
+    max-width: 30rem;
+    margin: 2rem 0;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper);
+  }
+  path {
+    fill: none;
+    stroke-width: 1.5;
+  }
+  .before {
+    stroke: var(--ink);
+    stroke-opacity: 0.35;
+    stroke-dasharray: 1.5 4;
+  }
+  .angle {
+    stroke: var(--ink);
+  }
+  .leg {
+    stroke-dasharray: 5 3;
+  }
+  .arrow {
+    stroke-width: 3;
+  }
+  path.x {
+    stroke: var(--x-arrow);
+  }
+  path.y {
+    stroke: var(--y-arrow);
+  }
+  circle.x {
+    fill: var(--x-arrow);
+  }
+  circle.y {
+    fill: var(--y-arrow);
+  }
+  .origin {
+    fill: var(--ink);
+  }
+  text {
+    fill: var(--ink);
+    font: 10px var(--mono);
+  }
+  .small {
+    font-size: 8px;
+  }
+  .name {
+    font-weight: 700;
+  }
+  figcaption {
+    margin-top: 0.75rem;
+    color: var(--muted);
+    font-size: 0.925rem;
+  }
+</style>

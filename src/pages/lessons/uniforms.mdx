@@ -510,7 +510,7 @@ With 32 instead of 256, WebGPU says that the offset isn’t a multiple of 256.
 When you draw a shape in one solid color, Impeller usually uses a pair of shaders much like yours:
 
 - [`solid_fill.vert`][vert] has one uniform, a matrix called `mvp`. It does the job of your offset and scale, and
-  can rotate too. Lesson 5 explains it.
+  can rotate too. <a href={link('lessons/coordinates/')}>Lesson 5</a> explains it.
 - [`solid_fill.frag`][frag] has one uniform, the color, and returns it.
 - [`SolidColorContents::Render`][solid] fills in the color. The matrix is added just before the draw.
 - [`HostBuffer::EmplaceUniform`][emplace] copies them into a big buffer that many draws share, each at an aligned
@@ -542,4 +542,4 @@ You can now place a shape anywhere with a few numbers. But those numbers are sti
 y pointing up. A UI engineer wants to say “16 pixels from the left”. And an offset and a scale can’t rotate
 anything.
 
-In the next lesson, one uniform solves both: a matrix.
+In the next lesson, <a href={link('lessons/coordinates/')}>Coordinates</a>, one uniform solves both: a matrix.

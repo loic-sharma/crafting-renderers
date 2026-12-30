@@ -1,6 +1,6 @@
 struct Draw {
+  transform: mat4x4f, // Used by the vertex shader.
   color: vec4f, // Premultiplied by its alpha.
-  size: vec2f,  // Drawing area, in logical units.
 }
 
 @group(0) @binding(0) var<uniform> draw: Draw;
