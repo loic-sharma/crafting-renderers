@@ -189,10 +189,10 @@ decide that.
 A rectangle that fills a phone screen has only 4 corners, but covers millions of pixels. Its vertex shader
 runs a handful of times, while its fragment shader runs for every pixel.
 
-In a UI, where shapes are few and large, most of the GPU’s work happens in the fragment shader. One extra
-line there can run millions of times per frame. So can an extra full-screen layer, even when another
-widget covers it later. Painting the same pixel more than once is called **overdraw**, and lesson 30
-shows how to measure it.
+In a UI, where shapes are few and large, most of the GPU’s work is in the pixels. One extra line in a
+fragment shader can run millions of times per frame. So can the shader of an extra full-screen layer, even
+when another widget covers it later. Painting the same pixel more than once is called **overdraw**, and
+lesson 30 shows how to measure it.
 
 ## Where this lives in Impeller
 
@@ -200,7 +200,7 @@ Every step from the demo has a counterpart in Impeller. Most solid-colored shape
 of the engine:
 
 - [`InlinePassContext`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/inline_pass_context.cc#L43-L152) starts a render pass in `GetRenderPass`, and in
-  `EndPass` finishes the pass and submits the commands.
+  `EndPass` finishes the pass and hands over the commands.
 - [`ColorSourceContents::DrawGeometry`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/contents/color_source_contents.h#L199-L236) records a draw. Near
   the end, you’ll find the demo’s `setPipeline` and `draw` as `pass.SetPipeline` and `pass.Draw`.
 - [`solid_fill.vert`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/shaders/solid_fill.vert) is the vertex shader. It’s written in GLSL, another
