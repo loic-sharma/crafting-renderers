@@ -59,9 +59,31 @@ The first line stands outside the functions, so all shaders in this code can rea
 - `var<uniform>` says that the value comes from a uniform buffer.
 - `offset: vec2f` is its name and its type: two floats, x and y.
 - `@group(0) @binding(0)` is its address. A **binding** is one numbered place where a shader finds data, and a
-  **group** is a set of bindings. We only have one of each. From lesson 6 on, a group will hold images too.
+  **group** is a set of bindings. For now there’s just one of each, but later a group will hold things like
+  images too.
 
 `position + offset` adds the two x values and the two y values.
+
+<details>
+<summary>Why are bindings in groups?</summary>
+
+A program switches a whole group at once, with one command. So it helps to put values that change together in the
+same group. For example, the size of the screen is the same for a whole frame, but each draw has its own offset:
+
+```wgsl
+@group(0) @binding(0) var<uniform> screenSize: vec2f; // once per frame
+@group(1) @binding(0) var<uniform> offset: vec2f; // for each draw
+```
+
+The program sets group 0 once, at the start of the frame. Between draws, it only switches group 1.
+
+Groups can also be shared between pipelines. Say that one pipeline draws solid colors and another draws images. If
+both expect the same things in group 0, it can stay set while you switch from one pipeline to the other. Only
+group 1 has to change.
+
+With one uniform, none of this matters yet, so we put everything in group 0.
+
+</details>
 
 ## Fill a buffer
 
@@ -152,8 +174,14 @@ lesson 3</a>, with a smaller triangle and a buffer that is now called `vertexBuf
   caption="What this program draws. The offset moved it up and to the right."
 />
 
-To move the triangle, write two new numbers to `uniformBuffer` and draw again. The bind group stays the same,
-because it points to the buffer, not to the numbers in it.
+To move the triangle, write two new numbers to `uniformBuffer` and draw again:
+
+```js
+device.queue.writeBuffer(uniformBuffer, 0, new Float32Array([-0.5, 0.1]));
+drawFrame();
+```
+
+The bind group stays the same, because it points to the buffer, not to the numbers in it.
 
 ## Add a color
 
@@ -268,18 +296,75 @@ first one where they overlap, because it’s drawn later.
 
 ### One buffer for many draws
 
-A screen can have hundreds of shapes, and creating a buffer for each is slow. Renderers put the numbers for all
-draws in one big buffer. A bind group can point to a part of it:
+A screen can have hundreds of shapes, and creating a buffer for each is slow. Instead, renderers put the numbers for
+many draws in one big buffer. Each draw still has its own bind group, which points to its part of the buffer.
+
+First, create the buffer and write each draw’s numbers to its own place:
 
 ```js
-{ binding: 0, resource: { buffer: bigBuffer, offset: 256, size: 32 } }
+const bigBuffer = device.createBuffer({
+  size: 256 * 2,
+  usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+});
+device.queue.writeBuffer(bigBuffer, 0, uniforms);
+device.queue.writeBuffer(bigBuffer, 256, uniforms2);
 ```
 
-`offset` and `size` are in bytes. There’s an alignment rule here too: the offset must be a multiple of 256. So a
-second set of 32 bytes can’t start at 32. It starts at 256, and the space in between is unused.
+Why 256? There’s an alignment rule here too: the part that a bind group points to must start at a multiple of 256
+bytes. Our numbers take only 32, but the second set can’t start at byte 32. It starts at 256, and the space in
+between is unused.
 
-(256 always works. Some GPUs allow smaller steps, and WebGPU can tell you: a program may ask for a smaller
-`minUniformBufferOffsetAlignment`.)
+Then create a bind group for each draw. Both fill `binding: 0`, because the shader still reads a single uniform. Only
+the `offset` is different:
+
+```js
+const bindGroup = device.createBindGroup({
+  layout: pipeline.getBindGroupLayout(0),
+  entries: [
+    {
+      binding: 0,
+      resource: { buffer: bigBuffer, offset: 0, size: 32 },
+    },
+  ],
+});
+const bindGroup2 = device.createBindGroup({
+  layout: pipeline.getBindGroupLayout(0),
+  entries: [
+    {
+      binding: 0,
+      resource: { buffer: bigBuffer, offset: 256, size: 32 },
+    },
+  ],
+});
+```
+
+`offset` and `size` are in bytes.
+
+The render pass doesn’t change. It switches between the bind groups as before:
+
+```js
+pass.setBindGroup(0, bindGroup);
+pass.draw(3);
+pass.setBindGroup(0, bindGroup2);
+pass.draw(3);
+```
+
+<details>
+<summary>Is it always 256?</summary>
+
+256 works everywhere. Some GPUs allow smaller steps, and `adapter.limits.minUniformBufferOffsetAlignment` tells you
+what yours allows. To use a smaller step, you have to ask for it when you create the device:
+
+```js
+const alignment = adapter.limits.minUniformBufferOffsetAlignment;
+const device = await adapter.requestDevice({
+  requiredLimits: { minUniformBufferOffsetAlignment: alignment },
+});
+```
+
+Otherwise the device sticks to 256, even if the GPU could do better.
+
+</details>
 
 ## Your turn
 
@@ -363,7 +448,8 @@ Then go further. Start each one from your solution:
 2. See the mistake from [Two shapes in one frame](#two-shapes-in-one-frame) for yourself. Add
    `device.queue.writeBuffer(uniformBuffer, 0, uniforms2);` between the two draws, and use the first bind group for
    both. Guess what you’ll see before you run it.
-3. Keep both triangles’ numbers in one buffer. Then try to start the second set at byte 32, and read the error.
+3. Keep both triangles’ numbers in [one buffer](#one-buffer-for-many-draws), then add a third triangle to it. Choose
+   its numbers yourself. Afterwards, try to start the second set at byte 32, and read the error.
 
 <details>
 <summary>Solutions</summary>
@@ -385,28 +471,34 @@ Do the same for `uniforms2`. If you leave out the last 0, the buffer is too smal
 **2. Writing between draws.** You see only the green triangle. Both draws ran, but both read the second set of
 numbers, so they drew the same triangle in the same place.
 
-**3. One buffer.** Replace both buffers and both bind groups with this:
+**3. One buffer.** Replace both buffers and both bind groups with the code from the lesson. For the third triangle, make
+`bigBuffer` larger, with `size: 256 * 3`. Then add its numbers at the next multiple of 256:
 
 ```js
-const bigBuffer = device.createBuffer({
-  size: 512,
-  usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-});
-device.queue.writeBuffer(bigBuffer, 0, uniforms);
-device.queue.writeBuffer(bigBuffer, 256, uniforms2);
+const uniforms3 = new Float32Array([
+  0.5, 0.6, // offset
+  0.5, // scale
+  0, // padding
+  1.0, 0.8, 0.2, 1.0, // color
+]);
+device.queue.writeBuffer(bigBuffer, 512, uniforms3);
 
-const bindGroup = device.createBindGroup({
+const bindGroup3 = device.createBindGroup({
   layout: pipeline.getBindGroupLayout(0),
   entries: [
-    { binding: 0, resource: { buffer: bigBuffer, offset: 0, size: 32 } },
+    {
+      binding: 0,
+      resource: { buffer: bigBuffer, offset: 512, size: 32 },
+    },
   ],
 });
-const bindGroup2 = device.createBindGroup({
-  layout: pipeline.getBindGroupLayout(0),
-  entries: [
-    { binding: 0, resource: { buffer: bigBuffer, offset: 256, size: 32 } },
-  ],
-});
+```
+
+Finally, add its draw after the other two:
+
+```js
+pass.setBindGroup(0, bindGroup3);
+pass.draw(3);
 ```
 
 With 32 instead of 256, WebGPU says that the offset isn’t a multiple of 256.

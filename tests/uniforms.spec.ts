@@ -289,7 +289,7 @@ test.describe('page', () => {
 
     // 1. Color first.
     await solve();
-    const [colorFirst, bigBuffer] = (await blocksIn('Solutions')) as [string, string];
+    const [colorFirst, third, drawThird] = (await blocksIn('Solutions')) as [string, string, string];
     const reordered = colorFirst.split('\n');
     const second = listOf('uniforms2').split('\n');
     const [head, offset, scale, padding, color, tail] = second;
@@ -319,8 +319,13 @@ test.describe('page', () => {
     await expect(message).toBeEmpty();
     expect(await pixelsAt(page, '[data-output]', INSIDE_BOTH)).toEqual([BACKGROUND, GREEN]);
 
-    // 3. One buffer.
+    // 3. One buffer, from the text, then a third triangle.
     await solve();
+    const jsBlocks = await page
+      .locator('pre.astro-code[data-language="js"]')
+      .evaluateAll((all) => all.map((pre) => pre.textContent!));
+    const at = jsBlocks.findIndex((block) => block.startsWith('const bigBuffer'));
+    const bigBuffer = `${jsBlocks[at]}\n${jsBlocks[at + 1]}`;
     const start = PROGRAM.indexOf(listOf('uniforms'));
     const shared = [
       PROGRAM.slice(0, start),
@@ -334,6 +339,56 @@ test.describe('page', () => {
     await program.fill(shared);
     await expect(message).toBeEmpty();
     await expect(verdict).toContainText('Solved');
+    await program.fill(
+      shared
+        .replace('256 * 2', '256 * 3')
+        .replace('function drawFrame', `${third}\nfunction drawFrame`)
+        .replace('  pass.end();', `${drawThird}\n  pass.end();`),
+    );
+    await expect(verdict).toContainText('different from the target');
+    await expect(message).toBeEmpty();
+    expect(await pixelsAt(page, '[data-output]', [...INSIDE_BOTH, [0.75, 0.22]])).toEqual([
+      PURPLE,
+      GREEN,
+      [255, 204, 51, 255],
+    ]);
+
+    // Asking for the GPU's own alignment.
+    await solve();
+    const [limits] = await blocksIn('Is it always 256?');
+    await program.fill(PROGRAM.replace(/const device = .*/, limits!));
+    await expect(message).toBeEmpty();
+    await expect(verdict).toContainText('Solved');
+
+    // Moving the triangle, from the text.
+    const move = jsBlocks.find((block) => block.includes('drawFrame();'))!;
+    await program.fill(PROGRAM + move);
+    await expect(verdict).toContainText('different from the target');
+    await expect(message).toBeEmpty();
+    expect(await pixelsAt(page, '[data-output]', [[0.25, 0.7]])).toEqual([PURPLE]);
+    await solve();
+
+    // Two groups, from the text: one for the frame and one for each draw.
+    const [groups] = await blocksIn('Why are bindings in groups?');
+    await shaders.fill(
+      TARGET_WGSL.replace(/@group.*/, groups!)
+        .replace(/draw\.scale \+ draw\.offset/, 'screenSize + offset')
+        .replace('return draw.color', 'return vec4f(1.0)'),
+    );
+    await program.fill(
+      PROGRAM.replace(
+        '  pass.setBindGroup(0, bindGroup);',
+        `  const group1 = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(1),
+    entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
+  });
+  pass.setBindGroup(1, group1);
+  pass.setBindGroup(0, bindGroup);`,
+      ),
+    );
+    await expect(verdict).toContainText('different from the target');
+    await expect(message).toBeEmpty();
+    await solve();
 
     // The layout written by hand.
     const [byHand] = await blocksIn('When is \\"auto\\" not enough?');
