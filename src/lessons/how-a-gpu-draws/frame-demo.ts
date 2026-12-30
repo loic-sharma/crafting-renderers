@@ -60,17 +60,17 @@ function start(gpu: Gpu) {
       case STEP.start:
         return 'Start: nothing is recorded, and the image has no contents yet.';
       case STEP.begin:
-        return 'CPU: writes down “start drawing into this image, and clear it first”. The image hasn’t changed.';
+        return 'CPU: records “start drawing into this image, and clear it first”. The image hasn’t changed.';
       case STEP.pipeline:
-        return 'CPU: writes down which pipeline to use: the two shaders and their settings.';
+        return 'CPU: records which pipeline to use: the two shaders and their settings.';
       case STEP.draw:
-        return 'CPU: writes down “draw 3 corners”. Still nothing is drawn.';
+        return 'CPU: records “draw 3 corners”. Still nothing is drawn.';
       case STEP.submit:
-        return 'CPU: hands the whole list to the GPU. Now it is free to work on the next frame.';
+        return 'CPU: submits the whole list to the GPU. Now the CPU is free to work on the next frame.';
       case STEP.clear:
         return 'GPU: fills the image with the background color.';
       case STEP.vertex:
-        return 'GPU: ran the vertex shader 3 times, once for each corner, to find out where it goes.';
+        return 'GPU: ran the vertex shader 3 times, once for each corner, to find where each one goes.';
     }
     const covered = countCovered();
     const pixels = `${covered} ${covered === 1 ? 'pixel' : 'pixels'}`;
@@ -79,7 +79,7 @@ function start(gpu: Gpu) {
     }
     if (step === STEP.fragment) {
       const times = covered === 1 ? 'once' : `${covered} times`;
-      return `GPU: ran the fragment shader ${times}, once for each of those pixels, to get its color.`;
+      return `GPU: ran the fragment shader ${times}, once for each covered pixel, to pick its color.`;
     }
     return `Show: the finished image goes on screen. In total, 3 vertex shader runs and ${covered} fragment shader ${covered === 1 ? 'run' : 'runs'}.`;
   }
