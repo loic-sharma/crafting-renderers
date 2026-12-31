@@ -1,0 +1,124 @@
+---
+import GpuFigure from '../../components/GpuFigure.astro';
+import fallback from './fallback-shrink.png';
+import { HOUSE_SIZE } from './house';
+import { LARGEST, PIXELS, SMALLEST, START } from './shrink';
+
+const levels = Array.from({ length: Math.log2(HOUSE_SIZE) + 1 }, (_, i) => HOUSE_SIZE >> i);
+const samplers = [
+  { id: 'nearest', name: 'Nearest' },
+  { id: 'linear', name: 'Linear' },
+  { id: 'mipmaps', name: 'Linear + mipmaps' },
+];
+---
+
+<GpuFigure
+  name="shrink"
+  {fallback}
+  alt="A picture of a brick house, shrunk from 256 texels to 40 pixels in three ways, with each pixel enlarged. With nearest and linear, the bricks, window bars and fence are broken into random patterns. With mipmaps, they blend into even colors."
+>
+  <label class="size">
+    <span>Width on the canvas: <output data-size></output> pixels</span>
+    <input type="range" min={SMALLEST} max={LARGEST} value={START} />
+  </label>
+  <div class="three">
+    {
+      samplers.map(({ id, name }) => (
+        <div>
+          <h3>{name}</h3>
+          <div class="stage">
+            <canvas
+              class="pixelated"
+              width={PIXELS}
+              height={PIXELS}
+              data-sampler={id}
+              aria-hidden="true"
+            />
+          </div>
+        </div>
+      ))
+    }
+  </div>
+  <h3 class="levels-title">The mipmap levels</h3>
+  <ol class="levels">
+    {
+      levels.map((size, level) => (
+        <li data-level={level}>
+          <canvas width={size} height={size} class="pixelated" aria-hidden="true" />
+          <span>
+            {level}: {size}
+          </span>
+        </li>
+      ))
+    }
+  </ol>
+  <p class="status" data-status role="status"></p>
+  <Fragment slot="caption">
+    The canvases are {PIXELS} pixels wide, enlarged so that you can see each pixel. The levels are all
+    shown at the same size. Below each one is its number and its width in texels.
+  </Fragment>
+</GpuFigure>
+
+<script>
+  import './shrink-demo';
+</script>
+
+<style>
+  .size {
+    display: grid;
+    margin-bottom: 1.25rem;
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .size input {
+    width: 100%;
+    max-width: 24rem;
+    height: 32px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .three {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 1.25rem;
+  }
+  h3.levels-title {
+    margin-top: 1.5rem;
+  }
+  .levels {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .levels li {
+    margin: 0;
+    padding: 4px;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .levels :global(li.used) {
+    border-color: var(--accent);
+    background: var(--panel);
+    font-weight: 700;
+  }
+  .levels canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    image-rendering: pixelated;
+  }
+  .status {
+    min-height: 3.3em;
+  }
+  @media (max-width: 720px) {
+    .three {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

@@ -1,0 +1,553 @@
+---
+layout: ../../layouts/Lesson.astro
+number: 6
+title: Textures
+description: Fill a shape with an image, choose how to read between its pixels, and shrink it without breaking it.
+---
+
+import ProgramSoFar from '../../components/ProgramSoFar.astro';
+import Exercise from '../../lessons/textures/Exercise.astro';
+import FilterDemo from '../../lessons/textures/FilterDemo.astro';
+import PartDemo from '../../lessons/textures/PartDemo.astro';
+import ShrinkDemo from '../../lessons/textures/ShrinkDemo.astro';
+import fallbackSoFar from '../../lessons/textures/fallback-so-far.png';
+import { PROGRAM_SO_FAR, SHADERS_SO_FAR } from '../../lessons/textures/program';
+import { link } from '../../link';
+
+export const buffers = link('lessons/vertex-buffers/');
+export const uniforms = link('lessons/uniforms/');
+export const coordinates = link('lessons/coordinates/');
+
+In <a href={coordinates}>the last lesson</a>, you could place a rectangle anywhere, but only fill it with one color, or
+with a mix of its corners’ colors. A UI also needs photos and icons. You could draw a photo as thousands of tiny
+colored rectangles, but there’s a much better way.
+
+## The idea: look the color up
+
+An image is a grid of colors. So far, the fragment shader returned a color that it was given. Now it will _look up_ its
+color in an image.
+
+An image that shaders can read is called a **texture**. Its pixels are called **texels**, to tell them apart from the
+pixels of the canvas. The two rarely line up: a small icon can fill the whole screen, and a large photo can shrink to a
+thumbnail.
+
+How does the fragment shader know where to look? We tell each corner of the shape which point of the image belongs
+there. In between, the GPU does what it did with colors in <a href={`${buffers}#between-the-corners`}>lesson 3</a>: it
+mixes the corners’ values. A pixel halfway between two corners gets the point halfway between their two points.
+
+These points are called **texture coordinates**, or **UVs**, because the two numbers are named u and v:
+
+- **u** goes across the image, from 0 at the left edge to 1 at the right edge.
+- **v** goes down the image, from 0 at the top edge to 1 at the bottom edge.
+
+They don’t depend on the image’s size, so you can swap in a larger version of the image and keep the same numbers. They
+don’t depend on the rectangle either: if it has a different shape than its part of the image, the image is stretched
+to fit.
+
+Try the buttons, then drag A and B to other places in the image:
+
+<PartDemo />
+
+This is how an app can keep many icons in one image and draw them one at a time. If you’ve used Flutter’s
+`canvas.drawImageRect`, you know the idea: its `src` is the frame on the right, and its `dst` is the rectangle on the
+left.
+
+Now let’s write it. We need to create the texture, give each corner its UV, and look up the color in the shader.
+
+## Create the texture
+
+Our image has two icons, each 8 × 8 texels. It’s so small that we can type it, with one letter for each texel:
+
+```js
+const icons = [
+  "yyyyyyyybbbbbbbb",
+  "yyyyyyyybrrbbrrb",
+  "yykyyyyyrwrrrrrr",
+  "yykyykkyrrrrrrrr",
+  "yyyyyyyybrrrrrrb",
+  "ykyyyykybbrrrrbb",
+  "yykkkkyybbbrrbbb",
+  "yyyyyyyybbbbbbbb",
+];
+const colors = {
+  y: [255, 209, 77, 255],
+  k: [70, 48, 20, 255],
+  b: [144, 194, 255, 255],
+  r: [214, 48, 92, 255],
+  w: [255, 255, 255, 255],
+};
+const texels = new Uint8Array(
+  [...icons.join("")].flatMap((letter) => colors[letter])
+);
+```
+
+The last statement replaces each letter with its four numbers: red, green, blue and alpha (the opacity), from 0 to 255.
+The result is one long list of bytes, row by row from the top. A `Uint8Array` stores each number in a single byte.
+
+Next, we create a texture on the GPU and copy the bytes into it. It’s much like filling a buffer:
+
+```js
+const texture = device.createTexture({
+  size: [16, 8],
+  format: "rgba8unorm",
+  usage:
+    GPUTextureUsage.TEXTURE_BINDING |
+    GPUTextureUsage.COPY_DST,
+});
+device.queue.writeTexture(
+  { texture },
+  texels,
+  { bytesPerRow: 16 * 4 },
+  [16, 8]
+);
+```
+
+- `size` is the width and height in texels.
+- `format` says how each texel is stored. `"rgba8unorm"` means red, green, blue and alpha with 8 bits each. `unorm`
+  means that the shader sees the values 0 to 255 as 0.0 to 1.0.
+- `usage` says that shaders can read it (`TEXTURE_BINDING`) and that you can copy data into it (`COPY_DST`).
+- `bytesPerRow` tells `writeTexture` where each row starts in the list. A row has 16 texels of 4 bytes.
+- The last `[16, 8]` is the size of the part to copy: here, all of it.
+
+Why isn’t an image just another buffer? Because the GPU can then store the texels in an order of its own, usually with
+neighbors close together, and it has special hardware for reading them.
+
+<details>
+<summary>How do I use a real photo?</summary>
+
+Let the browser decode the file, then copy the result into a texture:
+
+```js
+const response = await fetch("photo.jpg");
+const photo = await createImageBitmap(await response.blob());
+
+const texture = device.createTexture({
+  size: [photo.width, photo.height],
+  format: "rgba8unorm",
+  usage:
+    GPUTextureUsage.TEXTURE_BINDING |
+    GPUTextureUsage.COPY_DST |
+    GPUTextureUsage.RENDER_ATTACHMENT,
+});
+device.queue.copyExternalImageToTexture(
+  { source: photo },
+  { texture },
+  [photo.width, photo.height]
+);
+```
+
+WebGPU requires the third flag here, because the browser may draw the photo into the texture instead of copying its
+bytes.
+
+However small the file is, the texture isn’t compressed: a photo of 4000 × 3000 texels takes 48 MB. So decode large
+photos at the size you need. That’s what `cacheWidth` does on Flutter’s `Image` widget.
+
+</details>
+
+## Give each corner its UV
+
+The UV is a second attribute, right behind the position, like the color in lesson 3. This rectangle is 160 pixels wide
+and 80 high, and shows the whole image:
+
+```js
+const vertices = new Float32Array([
+  // x, y, u, v
+  20, 20, 0.0, 0.0,
+  180, 20, 1.0, 0.0,
+  20, 100, 0.0, 1.0,
+  20, 100, 0.0, 1.0,
+  180, 20, 1.0, 0.0,
+  180, 100, 1.0, 1.0,
+]);
+```
+
+Each corner now has four floats, so the stride is 16 bytes:
+
+```js
+const cornerLayout = {
+  arrayStride: 16,
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: "float32x2" },
+    { shaderLocation: 1, offset: 8, format: "float32x2" },
+  ],
+};
+```
+
+## Look up the color
+
+In the shader, the texture gets a binding of its own, next to the uniform with the matrix. There’s also a third
+binding, a **sampler**. It holds the settings for reading a texture, such as what to do between two texels:
+
+```wgsl
+@group(0) @binding(0) var<uniform> transform: mat4x4f;
+@group(0) @binding(1) var imageSampler: sampler;
+@group(0) @binding(2) var image: texture_2d<f32>;
+
+struct Corner {
+  @builtin(position) position: vec4f,
+  @location(0) uv: vec2f,
+}
+
+@vertex
+fn vertexMain(
+  @location(0) position: vec2f,
+  @location(1) uv: vec2f,
+) -> Corner {
+  return Corner(transform * vec4f(position, 0.0, 1.0), uv);
+}
+
+@fragment
+fn fragmentMain(
+  @location(0) uv: vec2f,
+) -> @location(0) vec4f {
+  return textureSample(image, imageSampler, uv);
+}
+```
+
+- `texture_2d<f32>` is a texture with a width and a height. Reading it gives floats.
+- The vertex shader passes the UV on, and the GPU mixes it for each pixel.
+- `textureSample` looks up the color at that point. This is called **sampling** the texture.
+
+The program creates the sampler and puts all three into the bind group:
+
+```js
+const sampler = device.createSampler();
+
+const bindGroup = device.createBindGroup({
+  layout: pipeline.getBindGroupLayout(0),
+  entries: [
+    { binding: 0, resource: { buffer: uniformBuffer } },
+    { binding: 1, resource: sampler },
+    { binding: 2, resource: texture.createView() },
+  ],
+});
+```
+
+A **view** says which part of a texture to use. Without arguments, `createView()` means all of it. You’ve been calling
+it on the canvas’s own texture since lesson 2.
+
+Textures and samplers are separate, so you can mix them freely: one sampler for hundreds of images, or two samplers for
+the same image.
+
+## The program so far
+
+The rest is <a href={`${coordinates}#the-program-so-far`}>the program from halfway through lesson 5</a>, without its
+color. The marked lines are new:
+
+<ProgramSoFar
+  program={PROGRAM_SO_FAR}
+  shaders={SHADERS_SO_FAR}
+  fallback={fallbackSoFar}
+  alt="A rectangle with two icons made of large square texels: a winking face on yellow, and a red heart on blue."
+  caption="What this program draws. The image is only 16 × 8 texels, so you can see each of them."
+/>
+
+If an image shows up in the wrong place or mirrored, look at the UVs themselves. Return them as a color for a
+moment, with u as red and v as green:
+
+```wgsl
+let color = textureSample(image, imageSampler, uv);
+return vec4f(uv, 0.0, 1.0);
+```
+
+The top left should be black, the top right red and the bottom left green. The first line stores the image’s color in a
+variable that isn’t used. It’s only there because of `layout: "auto"`, which leaves out bindings that the shaders don’t
+mention, and then the bind group has more entries than the pipeline expects.
+
+## Outside the image
+
+What’s at a UV of 1.5? The image ends at 1, so the sampler decides:
+
+```js
+const sampler = device.createSampler({
+  addressModeU: "repeat",
+  addressModeV: "repeat",
+});
+```
+
+- `"clamp-to-edge"`, the default, continues the texel at the edge.
+- `"repeat"` starts the image again, like tiles on a wall.
+- `"mirror-repeat"` also repeats it, but flips every other copy, so the edges always match.
+
+Go back to [the first demo](#figure-part), press **Zoom out**, and switch between the three.
+
+These are Flutter’s `TileMode.clamp`, `repeated` and `mirror`. Flutter also has `decal`, which leaves everything outside
+the image see-through. WebGPU doesn’t have that one, so the shader has to check the UV itself.
+
+## Between the texels
+
+When an image is enlarged, many pixels land inside each texel. Which color should they get? That’s called
+**filtering**, and there are two choices:
+
+- **Nearest** takes the texel that the point is in. You see each texel as a square.
+- **Linear** mixes the four texels whose middles are closest. The closer a middle is, the larger its share.
+
+Drag the point, and switch between the two:
+
+<FilterDemo />
+
+With linear, a pixel gets a texel’s exact color only in the texel’s middle. Everywhere else it’s a mix. That suits
+photos, where square texels would look wrong. Nearest suits pixel art, and images that you draw at exactly their own
+size.
+
+Nearest is the default. For linear, change the sampler. The shader stays the same:
+
+```js
+const sampler = device.createSampler({
+  magFilter: "linear",
+});
+```
+
+`magFilter` is for when the image is magnified, so each texel covers more than one pixel. There’s also a `minFilter`,
+for when it’s shrunk. But shrinking has a problem that neither of them can solve.
+
+## Shrinking: mipmaps
+
+Say that you draw a photo of 256 × 256 texels at 32 × 32 pixels. From one pixel to the next, the UV jumps ahead by 8
+texels. Each pixel now stands for 8 × 8 = 64 texels, but nearest reads only one of them, and linear only four. The
+others are skipped. If there’s a thin line among them, it’s gone.
+
+Which texels are skipped depends on the exact size and position. So when the image moves or changes its size, thin
+lines appear and disappear, and the picture shimmers. This is a form of **aliasing**: too few samples to catch the
+detail.
+
+Reading all 64 texels for every pixel would be slow. Instead, we prepare. Before drawing anything, we make smaller
+copies of the image, each half as wide and half as high as the one before, down to a single texel. In each copy, a texel
+is the average of four texels in the larger one, so nothing gets skipped. These copies are called **mipmaps**, and each
+one is a **level**. Level 0 is the original.
+
+Then the GPU chooses the level that fits. At 32 pixels, that’s level 3, which is 32 texels wide. Between two levels, it
+can mix both. Drag the slider slowly, and watch the bricks and the fence:
+
+<ShrinkDemo />
+
+With mipmaps, details that are too small to show blend into an even color, as they do when you see a real wall from far
+away.
+
+How does the GPU know the right level? It compares the UVs of neighboring pixels. If they are 8 texels apart in level 0,
+they are 1 apart in level 3. That’s why `textureSample` only works in the fragment shader: a vertex has no neighboring
+pixels.
+
+### Make the levels
+
+The levels live in the same texture. WebGPU can’t fill them for you, so here’s a function that halves a square image:
+
+```js
+function halve(texels, size) {
+  const half = size / 2;
+  const result = new Uint8Array(half * half * 4);
+  for (let y = 0; y < half; y++) {
+    for (let x = 0; x < half; x++) {
+      for (let channel = 0; channel < 4; channel++) {
+        // Four neighbors: two in this row, two in the next.
+        const i = (y * 2 * size + x * 2) * 4 + channel;
+        const below = i + size * 4;
+        const sum =
+          texels[i] + texels[i + 4] + texels[below] + texels[below + 4];
+        result[(y * half + x) * 4 + channel] = Math.round(sum / 4);
+      }
+    }
+  }
+  return result;
+}
+```
+
+Then write each level. Say that `photoTexels` holds an image of 256 × 256 texels. Halving it down to 1 takes 8 steps, so
+with the original there are 9 levels:
+
+```js
+const texture = device.createTexture({
+  size: [256, 256],
+  mipLevelCount: 9,
+  format: "rgba8unorm",
+  usage:
+    GPUTextureUsage.TEXTURE_BINDING |
+    GPUTextureUsage.COPY_DST,
+});
+let size = 256;
+let texels = photoTexels;
+for (let mipLevel = 0; mipLevel < 9; mipLevel++) {
+  if (mipLevel > 0) {
+    texels = halve(texels, size);
+    size /= 2;
+  }
+  device.queue.writeTexture(
+    { texture, mipLevel },
+    texels,
+    { bytesPerRow: size * 4 },
+    [size, size]
+  );
+}
+```
+
+And ask the sampler to mix between levels too:
+
+```js
+const sampler = device.createSampler({
+  magFilter: "linear",
+  minFilter: "linear",
+  mipmapFilter: "linear",
+});
+```
+
+It’s cheap. Each level has a quarter of the texels of the one before, so together they add only a third to the memory:
+1/4 + 1/16 + 1/64 and so on. And it’s often faster to draw, because the GPU reads texels that are close together.
+
+This loop runs on the CPU, which is fine for a few small images. In lesson 17 you’ll let the GPU do it, by drawing each
+level from the one before.
+
+## Your turn
+
+This program draws one flat color. The image is there, but the shader looks up the same place for every pixel. Do the
+three `TODO`s in order, and look at the picture after each one:
+
+1. In the fragment shader, look up each pixel’s own place.
+2. Show only the heart, in a square of 160 × 160 pixels. Its top left corner stays at (20, 20). You’ll have to change
+   positions and UVs.
+3. The heart is blurry. Make its texels crisp.
+
+<Exercise />
+
+<details>
+<summary>Solution</summary>
+
+**1. The shader.**
+
+```wgsl
+return textureSample(image, imageSampler, uv);
+```
+
+**2. The corners.** The heart starts in the middle of the image, so u goes from 0.5 to 1 instead of from 0 to 1. For the
+height, the bottom corners’ y goes from 100 to 180:
+
+```js
+const vertices = new Float32Array([
+  // x, y, u, v
+  20, 20, 0.5, 0.0,
+  180, 20, 1.0, 0.0,
+  20, 180, 0.5, 1.0,
+  20, 180, 0.5, 1.0,
+  180, 20, 1.0, 0.0,
+  180, 180, 1.0, 1.0,
+]);
+```
+
+**3. The sampler.** Change `"linear"` to `"nearest"`, or leave the setting out:
+
+```js
+const sampler = device.createSampler();
+```
+
+</details>
+
+Then go further. Start each one from your solution:
+
+1. Make the heart gray, as an app might do for a button that’s disabled. Hint: keep the looked-up color in a
+   variable with `let color = …;`. Then `color.r`, `color.g` and `color.b` are its red, green and blue.
+2. Set the sampler back to `"linear"`, and look closely at the heart’s left edge. Where does that yellow come from? Can
+   you get rid of it by changing only the UVs?
+3. See which mipmap level the GPU chooses. Give the texture 2 levels, and make level 1 plain green: 8 × 4 texels, so 32
+   times the bytes 26, 153, 102, 255. Then make the rectangle smaller until it turns green. Hint: this canvas is 80 real
+   pixels wide, so each of them is 2.5 logical pixels.
+
+<details>
+<summary>Solutions</summary>
+
+**1. Gray.** Use the average of the three for all of them:
+
+```wgsl
+let color = textureSample(image, imageSampler, uv);
+let gray = (color.r + color.g + color.b) / 3.0;
+return vec4f(gray, gray, gray, color.a);
+```
+
+Real apps give green a larger share, because it looks brighter to us than red or blue.
+
+**2. The yellow edge.** It comes from the other icon. A u of 0.5 is exactly between two texels, one from each icon, and
+linear mixes them. The sampler doesn’t know that you only want one half of the image.
+
+To avoid it, start in the middle of the heart’s first texel. The image is 16 texels wide, so half a texel is 0.5 / 16 =
+0.03125. Use 0.53125 instead of 0.5 for the three left corners:
+
+```js
+const vertices = new Float32Array([
+  // x, y, u, v
+  20, 20, 0.53125, 0.0,
+  180, 20, 1.0, 0.0,
+  20, 180, 0.53125, 1.0,
+  20, 180, 0.53125, 1.0,
+  180, 20, 1.0, 0.0,
+  180, 180, 1.0, 1.0,
+]);
+```
+
+This stretches the heart a little. Another way is to leave some space between the icons in the image.
+
+**3. A green level.** Add `mipLevelCount: 2` to `createTexture`, and write the second level after the first:
+
+```js
+const green = [26, 153, 102, 255];
+device.queue.writeTexture(
+  { texture, mipLevel: 1 },
+  new Uint8Array(Array(8 * 4).fill(green).flat()),
+  { bytesPerRow: 8 * 4 },
+  [8, 4]
+);
+```
+
+The heart is 8 texels wide. At 20 logical pixels, which is 8 real ones, texels and pixels are the same size, so you still
+see level 0. At 10 logical pixels, it’s half that size, and level 1 fits exactly: it’s green. For that, replace each 180
+in the positions with 30.
+
+The switch happens somewhere in between. The default `mipmapFilter` is `"nearest"`, so the GPU takes the closest
+level instead of mixing two.
+
+</details>
+
+## Where this lives in Impeller
+
+When you call `canvas.drawImageRect`, or use an `Image` widget, Impeller draws a rectangle much like yours:
+
+- [`TextureContents::Render`][contents] makes its corners, each with a position and a texture coordinate. It uses four,
+  because a triangle _strip_ can share two of them between its two triangles.
+- [`texture_fill.vert`][vert] and [`texture_fill.frag`][frag] are your shaders. The fragment shader also multiplies the
+  color by an opacity.
+- [`UnsafeUploadTextureToPrivate`][upload] copies a decoded image into a texture and fills its mipmap levels. It isn’t
+  just a loop on the CPU: the GPU makes the levels.
+- [`ToSamplerDescriptor`][sampler] chooses the sampler from Flutter’s `FilterQuality`:
+
+| `FilterQuality`      | Between texels | Mipmaps              |
+| -------------------- | -------------- | -------------------- |
+| `none`               | Nearest        | No                   |
+| `low`                | Linear         | No                   |
+| `medium` and `high`  | Linear         | Yes, mixing 2 levels |
+
+The documentation for `high` promises a better way to enlarge images, called bicubic. Impeller treats it like
+`medium`, which is [the `Image` widget’s default][widget].
+
+Three more details that you’ll recognize:
+
+- The fragment shader asks for a level that’s [about half a step larger][bias] than the one that fits. That gives a
+  sharper picture, at the price of a little shimmer.
+- `drawImageRect` has the problem with the yellow edge too. Its documentation [warns about it][warning]. Only a few
+  draws, such as `drawImageNine`, use [another fragment shader][strict] that keeps the UV half a texel inside the part
+  that you asked for.
+- `decal` is [a check in the shader][decal] on GPUs that don’t have it built in, as we’d do in WebGPU.
+
+[contents]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/contents/texture_contents.cc#L124-L138
+[vert]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/shaders/texture_fill.vert
+[frag]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/shaders/texture_fill.frag
+[upload]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/lib/ui/painting/image_decoder_impeller.cc#L486-L534
+[sampler]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/display_list/skia_conversions.cc#L24-L46
+[widget]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/packages/flutter/lib/src/widgets/image.dart#L391
+[bias]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/compiler/shader_lib/impeller/constants.glsl#L27-L31
+[warning]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/lib/ui/painting.dart#L7311-L7320
+[strict]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/shaders/texture_fill_strict_src.frag#L22-L30
+[decal]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/compiler/shader_lib/impeller/texture.glsl#L77-L87
+
+## Next: color
+
+Our icons have solid backgrounds. Most real icons don’t: around the heart, you should see whatever is behind it. Our
+texels already have an alpha, but the program ignores it and simply replaces the pixels that were there.
+
+In the next lesson, you’ll mix each new color with the one behind it, and see what the numbers in a color really mean.

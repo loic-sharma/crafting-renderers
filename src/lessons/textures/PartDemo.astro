@@ -1,0 +1,153 @@
+---
+import GpuFigure from '../../components/GpuFigure.astro';
+import fallback from './fallback-part.png';
+import { IMAGE, MODES, PARTS } from './part';
+
+const { left, top, width, height } = IMAGE;
+---
+
+<GpuFigure
+  name="part"
+  {fallback}
+  alt="Left, a square on the canvas that shows only a heart. Right, the image it comes from: a winking face and a heart, side by side. A frame around the heart has the texture coordinates 0.5, 0 at its top left corner and 1, 1 at its bottom right corner."
+>
+  <div class="bar">
+    <div class="presets">
+      {
+        Object.keys(PARTS).map((name) => (
+          <button type="button" data-part={name}>
+            {name}
+          </button>
+        ))
+      }
+    </div>
+    <fieldset class="segmented">
+      <legend>Outside the image</legend>
+      {
+        Object.values(MODES).map((mode, i) => (
+          <label>
+            <input type="radio" name="mode" value={mode} checked={i === 0} />
+            <span>{mode}</span>
+          </label>
+        ))
+      }
+    </fieldset>
+  </div>
+  <div class="pair">
+    <div>
+      <h3>The rectangle on the canvas</h3>
+      <div class="stage">
+        <canvas data-result aria-hidden="true"></canvas>
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <text x="14" y="14">A</text>
+          <text x="186" y="186">B</text>
+        </svg>
+      </div>
+    </div>
+    <div>
+      <h3>The image, and the space around it</h3>
+      <div class="stage image">
+        <canvas data-image aria-hidden="true"></canvas>
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <path
+            class="around"
+            fill-rule="evenodd"
+            d={`M0 0H200V200H0ZM${left} ${top}h${width}v${height}h${-width}Z`}></path>
+          <path class="halo" data-frame></path>
+          <path class="outline" data-frame></path>
+          <text data-label="a">A</text>
+          <text data-label="b">B</text>
+        </svg>
+      </div>
+      <p class="hint" id="part-hint">
+        Drag A or B, or focus it and press the arrow keys. Hold Shift for bigger steps.
+      </p>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Corner</th>
+        <th scope="col">u, across</th>
+        <th scope="col">v, down</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        [
+          ['a', 'A, top left'],
+          ['b', 'B, bottom right'],
+        ].map(([id, name]) => (
+          <tr>
+            <th scope="row">{name}</th>
+            <td data-u={id} />
+            <td data-v={id} />
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  <Fragment slot="caption">
+    The rectangle on the canvas never changes. Only the corners’ places in the image do.
+  </Fragment>
+</GpuFigure>
+
+<script>
+  import './part-demo';
+</script>
+
+<style>
+  .bar {
+    justify-content: space-between;
+  }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .image {
+    overflow: hidden;
+  }
+  .around {
+    fill: var(--paper);
+    fill-opacity: 0.6;
+  }
+  .halo {
+    fill: none;
+    stroke: var(--paper);
+    stroke-width: 5;
+    vector-effect: non-scaling-stroke;
+  }
+  text {
+    fill: var(--ink);
+    font: 700 9px system-ui, sans-serif;
+    paint-order: stroke;
+    stroke: var(--paper);
+    stroke-width: 3;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  table {
+    display: table;
+    width: 100%;
+    max-width: 26rem;
+    margin-top: 1.25rem;
+    font-variant-numeric: tabular-nums;
+  }
+  th {
+    font-weight: 400;
+  }
+  thead th {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  td {
+    font-family: var(--mono);
+  }
+  @media (max-width: 720px) {
+    .segmented span {
+      padding-inline: 0.5rem;
+      font-size: 0.875rem;
+    }
+  }
+</style>

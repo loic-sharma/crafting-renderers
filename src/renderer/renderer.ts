@@ -3,6 +3,7 @@ import { coverBounds, type Bounds, type FillRule, type Point, type Triangle } fr
 import positionWgsl from './shaders/position.wgsl?raw';
 import solidWgsl from './shaders/solid.wgsl?raw';
 import stencilViewWgsl from './shaders/stencil-view.wgsl?raw';
+import textureWgsl from './shaders/texture.wgsl?raw';
 import vertexColorWgsl from './shaders/vertex-color.wgsl?raw';
 import { FILL_STATES, STENCIL_REFERENCE, type FillState } from './stencil-state';
 
@@ -30,6 +31,17 @@ export interface Fill {
   cover?: boolean;
 }
 
+export interface ImageDraw {
+  /** Premultiplied, like every color in this renderer. */
+  texture: GPUTexture;
+  sampler: GPUSampler;
+  /** The rectangle to fill, in logical units. */
+  destination: Bounds;
+  /** The part of the image to show, in texels. All of it by default. */
+  source?: Bounds;
+  transform?: Matrix;
+}
+
 const SAMPLE_COUNT = 4;
 const DEPTH_STENCIL_FORMAT = 'depth24plus-stencil8';
 const UNIFORM_SIZE = 80;
@@ -46,6 +58,14 @@ const POSITION_AND_COLOR_LAYOUT: GPUVertexBufferLayout = {
   ],
 };
 
+const POSITION_AND_UV_LAYOUT: GPUVertexBufferLayout = {
+  arrayStride: 16,
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: 'float32x2' },
+    { shaderLocation: 1, offset: 8, format: 'float32x2' },
+  ],
+};
+
 /** Source-over for premultiplied colors. */
 const SOURCE_OVER: GPUBlendState = {
   color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
@@ -58,7 +78,9 @@ interface DrawCall {
   vertices: number[];
   /** How many corners there are. */
   count: number;
-  /** One color for the whole draw. Unused when each corner has its own. */
+  /** The image and sampler, for a pipeline that needs them. */
+  image?: GPUBindGroup;
+  /** One color for the whole draw. Unused when the corners or an image have their own. */
   color: Color;
   /** From the vertices' coordinates to logical units. */
   transform: Matrix;
@@ -94,6 +116,8 @@ export class Renderer {
   readonly #fills: Record<FillRule, FillPipelines>;
   readonly #direct: GPURenderPipeline;
   readonly #vertexColor: GPURenderPipeline;
+  readonly #imageLayout: GPUBindGroupLayout;
+  readonly #image: GPURenderPipeline;
   readonly #stencilView: GPURenderPipeline;
   readonly #uniformStride: number;
 
@@ -128,6 +152,22 @@ export class Renderer {
       buffers: [POSITION_AND_COLOR_LAYOUT],
     });
 
+    this.#imageLayout = device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+        { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+      ],
+    });
+    const textureModule = device.createShaderModule({ code: textureWgsl });
+    this.#image = this.#createPipeline(
+      'image',
+      {},
+      {},
+      textureModule,
+      { module: textureModule, buffers: [POSITION_AND_UV_LAYOUT] },
+      device.createPipelineLayout({ bindGroupLayouts: [this.#drawLayout, this.#imageLayout] }),
+    );
+
     const viewModule = device.createShaderModule({ code: stencilViewWgsl });
     this.#stencilView = device.createRenderPipeline({
       label: 'stencil view',
@@ -152,10 +192,11 @@ export class Renderer {
     stencilBack: GPUStencilFaceState,
     fragment?: GPUShaderModule,
     vertex: GPUVertexState = { module: this.#positionModule, buffers: [POSITION_LAYOUT] },
+    layout = this.#pipelineLayout,
   ): GPURenderPipeline {
     return this.#device.createRenderPipeline({
       label,
-      layout: this.#pipelineLayout,
+      layout,
       vertex,
       fragment: {
         module: fragment ?? this.#solidModule,
@@ -234,6 +275,35 @@ export class Renderer {
     ]);
   }
 
+  /** Lesson 6's draw: rectangles filled with images. Flutter's `Canvas.drawImageRect` does the same. */
+  renderImages(target: GPUTexture, size: number, images: ImageDraw[]): void {
+    const calls = images.map((draw): DrawCall => {
+      const { texture, sampler, destination, transform = IDENTITY } = draw;
+      const { width, height } = texture;
+      const { source = { left: 0, top: 0, right: width, bottom: height } } = draw;
+      const positions = rectTriangles(destination).flat();
+      const texels = rectTriangles(source).flat();
+      return {
+        pipeline: this.#image,
+        vertices: positions.flatMap(({ x, y }, i) => [
+          ...[x, y],
+          ...[texels[i]!.x / width, texels[i]!.y / height],
+        ]),
+        count: positions.length,
+        image: this.#device.createBindGroup({
+          layout: this.#imageLayout,
+          entries: [
+            { binding: 0, resource: sampler },
+            { binding: 1, resource: texture.createView() },
+          ],
+        }),
+        color: [0, 0, 0, 0],
+        transform,
+      };
+    });
+    this.#submit(target, size, calls);
+  }
+
   #submit(target: GPUTexture, size: number, calls: DrawCall[], stencilView?: GPUTexture): void {
     const { color, depthStencil } = this.#attachmentsFor(target);
     const drawGroup = this.#upload(size, calls);
@@ -262,9 +332,10 @@ export class Renderer {
     });
     pass.setStencilReference(STENCIL_REFERENCE);
     let offset = 0;
-    calls.forEach(({ pipeline, vertices, count }, i) => {
+    calls.forEach(({ pipeline, vertices, count, image }, i) => {
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, drawGroup, [i * this.#uniformStride]);
+      if (image) pass.setBindGroup(1, image);
       // One buffer holds every draw's corners, one draw after another.
       pass.setVertexBuffer(0, this.#vertices, offset);
       pass.draw(count);
