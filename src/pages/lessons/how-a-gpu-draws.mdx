@@ -10,71 +10,72 @@ import FrameDemo from '../../lessons/how-a-gpu-draws/FrameDemo.astro';
 import FrameTimeline from '../../lessons/how-a-gpu-draws/FrameTimeline.astro';
 import { link } from '../../link';
 
-When you call `canvas.drawRect` in Flutter, no pixel changes. The call is written down, and some
-milliseconds later a rectangle is on the screen. This course is about what happens in between. You’ll
+When you call `canvas.drawRect` in Flutter, no pixel changes. The call is only recorded, and a few
+milliseconds later a rectangle appears on screen. This course is about what happens in between. You’ll
 build a small renderer that does that work, one piece per lesson.
 
-This lesson follows a single triangle the whole way, from your code to the screen. Every later lesson
-adds to one of the steps you’ll see here.
+This lesson follows a single triangle all the way from your code to the screen. Every later lesson builds
+on one of the steps you’ll see here.
 
 ## The idea: one small program, many pixels
 
-A phone screen has millions of pixels, and each one needs a color in every frame. A **CPU** has a few fast,
-flexible cores. If they colored the pixels one at a time, there would be little time left to run your app.
+A phone screen has millions of pixels, and each one needs a color every frame. A **CPU** has a few fast,
+flexible cores. If it colored those pixels one at a time, there would be little time left to run your app.
 
-But the pixels of one shape have something in common. The same few steps find the color of every one of
-them, and no pixel has to wait for another. A **GPU** is built for that kind of work. You give it one small
-program, and it runs the program for a great many pixels at the same time.
+But the pixels of a shape have something in common: finding each pixel’s color takes the same few steps,
+and no pixel has to wait for another. A **GPU** is built for that kind of work. You give it one small
+program, and it runs that program on thousands of pixels at once.
 
-That changes how you write the code. You don’t write a loop over the pixels. You write what happens for
-_one_ pixel, and the GPU decides which pixels to run it for. Such a program is called a **shader**.
+That changes how you write code. You don’t write a loop over the pixels. You write what happens for _one_
+pixel, and the GPU decides which pixels to run it on. A program like this is called a **shader**.
 
 ## From a list of commands to pixels
 
 The CPU and the GPU are separate processors that work at the same time, so your code can’t call the GPU
-the way it calls a function. Instead, the CPU writes a list of commands and hands over the whole list.
+the way it calls a function. Instead, the CPU records a list of commands and hands it over all at once.
 
-Press **Play**, or go through it one step at a time. Watch the image while the CPU is working, in steps
+Press **Play**, or go through it one step at a time. Watch the image while the CPU is working in steps
 1 to 4.
 
 <FrameDemo />
 
-The image stays empty until the CPU submits the list of commands. Even `draw(3)` only adds a command. You
-know this pattern: a Flutter `Canvas` with a `PictureRecorder` also records, and draws nothing itself.
+The image stays empty until the CPU submits the list of commands. Even `draw(3)` only adds a command to
+the list. If you’ve used Flutter’s `Canvas` with a `PictureRecorder`, this is the same pattern: it only
+records drawing calls, and draws nothing itself.
 
 ## The path through the GPU
 
 Steps 5 to 9 happen in the same order for everything this course draws:
 
-| Step            | What goes in      | What comes out            | Who decides how           |
-| --------------- | ----------------- | ------------------------- | ------------------------- |
-| Clear           | A color           | An image filled with it   | You choose the color      |
-| Vertex shader   | One corner        | Where it goes on screen   | **Your program**          |
-| Rasterizer      | Three corners     | The pixels inside         | Built into the GPU        |
-| Fragment shader | One covered pixel | Its color                 | **Your program**          |
+| Step            | What goes in      | What comes out            | Who decides how            |
+| --------------- | ----------------- | ------------------------- | -------------------------- |
+| Clear           | A color           | An image filled with it   | You choose the color       |
+| Vertex shader   | One corner        | Where it goes on screen   | **Your program**           |
+| Rasterizer      | Three corners     | The pixels inside         | Built into the GPU         |
+| Fragment shader | One covered pixel | Its color                 | **Your program**           |
 | Show            | A finished image  | What you see              | The browser and the system |
 
-- A **vertex** is a corner of a triangle. The **vertex shader** runs once for each and returns its
-  position. That is where moving, scaling and rotating happen, as with a Flutter `Transform`.
-- The **rasterizer** finds the pixels the triangle covers. It isn’t a program, and you can’t replace it.
-  In this demo it uses the simplest rule: a pixel counts if its center is inside. Step 7 shows the centers
-  as dots.
-- A **fragment** is one pixel’s worth of one triangle. The **fragment shader** runs once for each and
-  returns its color.
+- A **vertex** is a corner of a triangle. The **vertex shader** runs once for each corner and returns its
+  position. That’s where moving, scaling and rotating happen, as with a Flutter `Transform`.
+- The **rasterizer** finds the pixels the triangle covers. It’s built into the GPU, not a program you
+  write. In this demo it uses the simplest rule: a pixel counts if its center is inside. Step 7 shows
+  those centers as dots.
+- A **fragment** is one pixel’s worth of a single triangle: if two triangles cover the same pixel, that
+  pixel gets two fragments. The **fragment shader** runs once for each fragment and returns its color.
 
-Almost all GPU drawing uses triangles. A rectangle is two of them, and a circle can be many thin
-ones. Much of this course is about turning other shapes into triangles, or coloring triangles so that
-they look like other shapes.
+Almost all GPU drawing uses triangles. A rectangle is two triangles, and a circle can be many thin ones.
+Much of this course is about turning other shapes into triangles, or coloring triangles so they look like
+other shapes.
 
 <details>
 <summary>Does the GPU finish one step before it starts the next?</summary>
 
-No. The demo separates the steps so that you can see them. A real GPU overlaps them: it can color the
-pixels of one triangle while it places the corners of another.
+No. The demo separates the steps so you can see each one. A real GPU overlaps them: it can color the
+pixels of one triangle while placing the corners of another.
 
-You never notice, because the GPU keeps one promise. Results land in the image in the order you
-recorded the draws. If you draw a card and then a button, the button ends up on top, however the work was
-spread out.
+You never notice, because the GPU keeps one promise: results land in the image in the order you recorded
+the draws. If you draw a card and then a button, the button ends up on top, no matter how the GPU
+scheduled the work.
 
 </details>
 
@@ -84,53 +85,56 @@ These come up in every lesson:
 
 - **Shader.** A small program that runs on the GPU. A _vertex shader_ places each triangle corner. A
   _fragment shader_ picks the color of each covered pixel. WebGPU’s shader language is **WGSL**.
-- **Pipeline.** The settings for drawing: which two shaders to run, and what to do with the results. It is
-  fixed once created, so different settings need a different pipeline.
-- **Draw call.** A command that tells the GPU to draw a list of triangles, using the current pipeline.
-  `draw(3)` is one.
-- **Render pass.** A group of draw calls that go into the same image. Clearing the image is part of
-  starting the pass. The image, along with any others the pass uses, is called an _attachment_.
-- **Queue.** Where finished lists of commands go. The GPU takes them in order.
+- **Pipeline.** The settings for drawing: which two shaders to run, and what to do with the results. Once
+  created, a pipeline can’t be changed, so different settings need a different pipeline.
+- **Draw call.** A command that tells the GPU to draw triangles using the current pipeline. `draw(3)` is
+  one: it draws 3 corners, making one triangle.
+- **Render pass.** A group of draw calls that draw into the same image. Starting the pass can also clear
+  that image. The image, along with any others the pass uses, is called an _attachment_.
+- **Queue.** Where finished lists of commands wait for the GPU, which runs them in order.
 
 ## Several frames at once
 
-The next frame can start before the last one is finished. Flutter has three parts that hand work along:
+A renderer doesn’t have to finish one frame before starting the next. In Flutter, three parts hand each
+frame along:
 
-1. The **UI thread** runs your Dart code: build, layout and paint. Paint records drawing commands into a
-   _display list_.
+1. The **UI thread** runs your Dart code: build, layout and paint. Painting records drawing commands into
+   a _display list_.
 2. The **raster thread** runs Impeller. It turns the display list into GPU commands and submits them.
 3. The **GPU** runs those commands.
 
-A screen shows a new image at a steady rate, and the time between two images is called a **refresh**. Here
-is an app that keeps up:
+A screen updates at a steady rate, and the time between updates is a **refresh**. Here is an app that
+keeps up:
 
 <FrameTimeline />
 
-While the raster thread and the GPU draw frame 1, the UI thread is already building frame 2. So the UI
-thread gets a whole refresh for its work, and the raster thread and the GPU share another. At 60 refreshes
-per second each one lasts 16.7 ms, and at 120 it lasts 8.3 ms.
+While the raster thread and the GPU draw frame 1, the UI thread is already building frame 2. That gives
+the UI thread a full refresh for each frame, while the raster thread and the GPU share the next one. At 60
+refreshes per second each refresh lasts 16.7 ms; at 120 it lasts 8.3 ms.
 
-The raster thread doesn’t run far ahead of the GPU. Before it starts a frame, it waits for the GPU to catch
-up. So a slow GPU holds up the raster thread too, and frames arrive late. That is **jank**, and slow Dart
-code or a slow raster thread can cause it as well.
+The raster thread doesn’t get far ahead of the GPU. Before starting a new frame, it waits for the GPU to
+catch up, so a slow GPU holds up the raster thread too, and frames arrive late. That stutter is **jank**,
+and slow UI code or a slow raster thread can cause it as well.
 
-It also explains a rule you’ll meet again: avoid asking the GPU for an answer in the middle of a
-frame. The CPU would have to stop and wait for it, and that time is lost.
+This handoff also explains a rule you’ll meet again: avoid asking the GPU for a result in the middle of a
+frame. The CPU would have to stop and wait for the GPU to finish, losing the overlap that keeps frames on
+time.
 
 ## Your turn
 
-This is the triangle’s fragment shader. It returns the same color every time, so the triangle is flat. Make
-its red go from 0 at the left edge of the image to 1 at the right edge.
+The editor below holds the triangle’s fragment shader. Right now it returns the same color every time, so
+the triangle is one flat purple. Change it so that `red` goes from 0 at the left edge of the image to 1 at
+the right edge.
 
 What you need to read it:
 
 - `@fragment` marks the function as a fragment shader.
-- `vec4f` is four numbers. For a color they are red, green, blue and opacity, each from 0 to 1.
-- `pixel` is what the GPU passes in: which pixel this run is for. `pixel.x` counts from the left and
-  `pixel.y` counts from the top, as in Flutter.
-- `let` is like Dart’s `final`.
+- `vec4f` holds four numbers. For a color, they are red, green, blue and opacity, each from 0 to 1.
+- `pixel` tells the shader which pixel this run is for. `pixel.x` counts from the left and `pixel.y`
+  counts from the top, as in Flutter.
+- `let` declares a value that won’t change (like `const` in JavaScript or `final` in Dart).
 
-The image is 40 pixels wide. `pixel.x` is the middle of the pixel, so it runs from 0.5 to 39.5.
+The image is 40 pixels wide. `pixel.x` is measured at each pixel’s center, so it runs from 0.5 to 39.5.
 
 <Exercise />
 
@@ -141,29 +145,30 @@ The image is 40 pixels wide. `pixel.x` is the middle of the pixel, so it runs fr
 let red = pixel.x / 40.0;
 ```
 
-There is no loop and no list of pixels. The GPU ran this line once for every pixel in the triangle, each
-time with a different `pixel`. Together, their colors make a gradient.
+There is no loop and no list of pixels. The GPU runs this line once for every pixel in the triangle, each
+time with a different `pixel`. Together, those colors form a gradient.
 
 </details>
 
 Then go further:
 
-1. Use `pixel.x` without dividing. The color becomes flat, because anything above 1 is treated as 1.
-2. Draw a checkerboard, with squares one pixel wide.
-3. Draw a white circle inside the triangle. `distance(a, b)` gives the distance between two points, and
-   `vec2f(20.0, 28.0)` is a point inside the triangle.
+1. Try using `pixel.x` without dividing. The triangle turns one flat color, because any value above 1 is
+   capped at 1.
+2. Draw a checkerboard with squares one pixel wide. (`floor` rounds down, and `%` gives the remainder.)
+3. Draw a white circle inside the triangle. `distance(a, b)` gives the distance between two points,
+   `pixel.xy` is the pixel’s x and y as a `vec2f`, and `vec2f(20.0, 28.0)` is a point inside the triangle.
 4. Try to color a pixel outside the triangle. Why can’t you?
 
 <details>
 <summary>Solutions for 2, 3 and 4</summary>
 
-For the checkerboard, replace the line that sets `red`. `floor` rounds down, and `%` gives the remainder:
+For the checkerboard, replace the line that sets `red`:
 
 ```wgsl
 let red = (floor(pixel.x) + floor(pixel.y)) % 2.0;
 ```
 
-For the circle, add this above the `return` line. `pixel.xy` is the first two numbers of `pixel`:
+For the circle, add this above the `return` line:
 
 ```wgsl
 if (distance(pixel.xy, vec2f(20.0, 28.0)) < 8.0) {
@@ -171,45 +176,47 @@ if (distance(pixel.xy, vec2f(20.0, 28.0)) < 8.0) {
 }
 ```
 
-That is a circle made without any extra triangles. Lesson 9 builds on this trick.
+That’s a circle with no extra triangles. Lesson 9 builds on this trick.
 
-You can’t color a pixel outside the triangle because the rasterizer never found it, so your shader
-doesn’t run there. A fragment shader chooses a color, not a place. Only the corners decide where.
+You can’t color a pixel outside the triangle because the rasterizer never includes it, so your shader
+never runs there. A fragment shader chooses a pixel’s color, not where the shape goes: only the corners
+decide that.
 
 </details>
 
 ## What it costs
 
-A rectangle that fills a phone screen has 4 corners but millions of pixels. The vertex shader runs a few
-times, and the fragment shader runs for every pixel.
+A rectangle that fills a phone screen has only 4 corners, but covers millions of pixels. Its vertex shader
+runs a handful of times, while its fragment shader runs for every pixel.
 
-So in a UI, where shapes are few and large, the cost is mostly in the pixels. An extra line in a fragment
-shader can run millions of times per frame. So can the shader of an extra full-screen layer, even if
-something else covers it later. Painting the same pixel more than once is called **overdraw**, and
-lesson 30 measures it.
+In a UI, where shapes are few and large, most of the GPU’s work is in the pixels. One extra line in a
+fragment shader can run millions of times per frame. So can the shader of an extra full-screen layer, even
+when another widget covers it later. Painting the same pixel more than once is called **overdraw**, and
+lesson 30 shows how to measure it.
 
 ## Where this lives in Impeller
 
-You can find each step of the demo in Impeller’s code. Most solid-colored shapes go through these:
+Every step from the demo has a counterpart in Impeller. Most solid-colored shapes pass through these parts
+of the engine:
 
-- [`InlinePassContext`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/inline_pass_context.cc#L43-L152) starts a render pass in `GetRenderPass`. In
-  `EndPass`, it finishes the pass and hands over the commands.
-- [`ColorSourceContents::DrawGeometry`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/contents/color_source_contents.h#L199-L236) records a draw. At
-  the end you’ll find the demo’s `setPipeline` and `draw`, as `pass.SetPipeline` and `pass.Draw`.
-- [`solid_fill.vert`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/shaders/solid_fill.vert) is the vertex shader. It is written in GLSL, another
+- [`InlinePassContext`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/inline_pass_context.cc#L43-L152) starts a render pass in `GetRenderPass`, and in
+  `EndPass` finishes the pass and hands over the commands.
+- [`ColorSourceContents::DrawGeometry`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/contents/color_source_contents.h#L199-L236) records a draw. Near
+  the end, you’ll find the demo’s `setPipeline` and `draw` as `pass.SetPipeline` and `pass.Draw`.
+- [`solid_fill.vert`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/shaders/solid_fill.vert) is the vertex shader. It’s written in GLSL, another
   shader language, but does the same job: one corner in, one position out.
-- [`solid_fill.frag`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/shaders/solid_fill.frag) is the fragment shader. Like the one you started with,
+- [`solid_fill.frag`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/shaders/solid_fill.frag) is the fragment shader. Like the starter shader above,
   it returns the same color for every pixel.
 
-One difference: we only use WebGPU, but Impeller has to work with several GPU interfaces. Its
-[`RenderPass`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/render_pass.h#L22-L31) class has a version for each of Metal, Vulkan and
+One difference: this course uses only WebGPU, whereas Impeller has to target several GPU APIs. Its
+[`RenderPass`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/render_pass.h#L22-L31) class has separate implementations for Metal, Vulkan and
 OpenGL ES.
 
 ## Next: your first triangle
 
-You wrote one of the two shaders, and this page did the rest. In the next lesson,
-<a href={link('lessons/first-triangle/')}>First triangle</a>, you’ll write all of it: get
+In this lesson you wrote one of the two shaders, and the page handled everything else. In the next lesson,
+<a href={link('lessons/first-triangle/')}>First triangle</a>, you’ll write the whole program yourself: get
 hold of the GPU, create the pipeline, record the commands and submit them.
 
-Also look at the triangle’s edges. They are jagged, because each pixel is either in or out. We’ll live
-with that until lesson 8.
+One last thing to notice: the triangle’s edges are jagged, because each pixel is either completely in or
+completely out. We’ll live with that until lesson 8.

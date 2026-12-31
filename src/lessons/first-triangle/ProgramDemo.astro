@@ -9,7 +9,7 @@ import { callFrame, FRAME, SETUP } from './program';
 <GpuFigure
   name="program"
   {fallback}
-  alt="Three images. After set-up the image is empty. After the first drawFrame it shows a purple triangle on light gray. After the second, the same triangle on yellow."
+  alt="Three images. After setup the image is empty. After the first drawFrame it shows a purple triangle on light gray. After the second, the same triangle on yellow."
 >
   <div class="layout">
     <div class="listing" role="group" aria-label="The program" tabindex="0">
@@ -31,8 +31,8 @@ import { callFrame, FRAME, SETUP } from './program';
   </div>
   <Stepper />
   <Fragment slot="caption">
-    The whole program, running in two parts. The image is {PIXELS} pixels wide, enlarged so that you can see
-    each one.
+    The whole program, split into two halves. The image is {PIXELS} pixels wide, enlarged so you can see each
+    pixel.
   </Fragment>
 </GpuFigure>
 
