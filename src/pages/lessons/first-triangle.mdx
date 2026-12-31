@@ -210,8 +210,8 @@ frames.
 <details>
 <summary>What calls drawFrame?</summary>
 
-In this program, a single line at the end calls it once. An animation would call it once per refresh by
-asking the browser with `requestAnimationFrame`. That’s the browser’s equivalent of Flutter’s
+Here, the lines at the end of the program do. An animation would call it once per refresh by asking the
+browser with `requestAnimationFrame`. That’s the browser’s equivalent of Flutter’s
 `scheduleFrame`: you request one frame, and request another only if you need one.
 
 If nothing changes, don’t call it. The last image stays on screen, and the GPU can rest.
