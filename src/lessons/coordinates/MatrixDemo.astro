@@ -1,0 +1,162 @@
+---
+import GpuFigure from '../../components/GpuFigure.astro';
+import fallback from './fallback-matrix.png';
+import { cellsOf, CORNER, PRESETS, sumOf } from './presets';
+
+const start = PRESETS['Start over']!;
+---
+
+<GpuFigure
+  name="matrix"
+  {fallback}
+  alt="The letter F, turned clockwise, on a grid that turned with it. Two arrows start at its top left corner. Beside it, the six numbers of the matrix: the x arrow is 20, 15, the y arrow is −15, 20, and the origin is 90, 40."
+>
+  <div class="pair">
+    <div>
+      <h3>The canvas, 200 × 200 pixels</h3>
+      <div class="stage">
+        <canvas aria-hidden="true"></canvas>
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <path data-grid class="grid"></path>
+          <path data-arrow="x" class="arrow x"></path>
+          <path data-arrow="y" class="arrow y"></path>
+          <path data-corner class="corner"></path>
+        </svg>
+      </div>
+      <p class="hint" id="matrix-hint">
+        Drag a dot, or focus it and press the arrow keys. Hold Shift for bigger steps.
+      </p>
+    </div>
+    <div class="numbers">
+      <div class="presets">
+        {Object.keys(PRESETS).map((name) => (
+          <button type="button" data-preset={name}>
+            {name}
+          </button>
+        ))}
+      </div>
+      <h3>The matrix</h3>
+      <table>
+        <thead>
+          <tr>
+            <td></td>
+            <th scope="col" class="x">x arrow</th>
+            <th scope="col" class="y">y arrow</th>
+            <th scope="col">origin</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            cellsOf(start).map((cells, row) => (
+              <tr>
+                <th scope="row">{'xy'[row]}</th>
+                {cells.map((cell) => (
+                  <td data-cell>{cell}</td>
+                ))}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+      <h3>
+        Where the corner ({CORNER.x}, {CORNER.y}) goes <i class="mark"></i>
+      </h3>
+      <p class="sum">x = <span data-sum="x">{sumOf(start, 'x')}</span></p>
+      <p class="sum">y = <span data-sum="y">{sumOf(start, 'y')}</span></p>
+    </div>
+  </div>
+  <Fragment slot="caption">
+    The F is 3 × 5 in its own coordinates. Each grid cell is one step.
+  </Fragment>
+</GpuFigure>
+
+<script>
+  import './matrix-demo';
+</script>
+
+<style>
+  .stage {
+    --x-arrow: #0b62c4;
+    --y-arrow: #c24a00;
+  }
+  .stage svg {
+    overflow: hidden;
+  }
+  .grid {
+    fill: none;
+    stroke: var(--ink);
+    stroke-opacity: 0.16;
+    vector-effect: non-scaling-stroke;
+  }
+  .arrow {
+    fill: none;
+    stroke-width: 4;
+    vector-effect: non-scaling-stroke;
+  }
+  .arrow.x {
+    stroke: var(--x-arrow);
+  }
+  .arrow.y {
+    stroke: var(--y-arrow);
+  }
+  .stage :global(.x-tip::before) {
+    border-color: var(--x-arrow);
+    background: var(--x-arrow);
+  }
+  .stage :global(.y-tip::before) {
+    border-color: var(--y-arrow);
+    background: var(--y-arrow);
+  }
+  .corner {
+    fill: #ffd34d;
+    stroke: var(--ink);
+    vector-effect: non-scaling-stroke;
+  }
+  .mark {
+    display: inline-block;
+    width: 0.65rem;
+    height: 0.65rem;
+    border: 1px solid var(--ink);
+    outline: 1px solid var(--line);
+    background: #ffd34d;
+  }
+  .numbers {
+    min-width: 0;
+  }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+  table {
+    display: table;
+    width: 100%;
+    margin-bottom: 1.5rem;
+    table-layout: fixed;
+    font: 1rem/1.5 var(--mono);
+  }
+  th,
+  td {
+    padding: 0.4rem 0.25rem;
+    font-weight: 400;
+    text-align: center;
+  }
+  thead th {
+    font: 0.875rem/1.5 system-ui, sans-serif;
+  }
+  tr > :first-child {
+    width: 2rem;
+    color: var(--muted);
+  }
+  thead .x {
+    border-bottom: 3px solid light-dark(#0b62c4, #7db4ff);
+  }
+  thead .y {
+    border-bottom: 3px solid light-dark(#c24a00, #ff9d5c);
+  }
+  .sum {
+    margin: 0.25rem 0;
+    font: 0.9375rem/1.6 var(--mono);
+  }
+</style>

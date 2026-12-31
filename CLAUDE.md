@@ -33,6 +33,7 @@ too. Don't write "waiting for review" or leave this for a later pull request.
 - `src/components/ExerciseFigure.astro`, `src/editor/exercise.ts`: an exercise's editors, errors and verdict.
 - `src/components/Stepper.astro`, `stepper.ts`, `drag-point.ts`: step controls and draggable points.
 - `src/components/ProgramSoFar.astro`, `program-lines.ts`: a lesson's whole program, its new lines marked.
+- `src/components/Matrix.astro`, `Equation.astro`: a matrix as math books write it, and signs between them.
 - `src/editor/run-program.ts`: runs a whole WebGPU program that a reader wrote, and catches its errors.
 - `src/editor/highlight.ts`: syntax coloring for the code editors.
 - `src/link.ts`: use this for every link between pages, not a relative address.

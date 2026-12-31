@@ -515,7 +515,7 @@ If you use 32 instead of 256, WebGPU reports that the offset isn’t a multiple 
 When drawing a solid-colored shape, Impeller usually uses a pair of shaders much like yours:
 
 - [`solid_fill.vert`][vert] takes one uniform, a matrix called `mvp`. It does the job of your offset and scale, and
-  handles rotation too. Lesson 5 explains how.
+  handles rotation too. <a href={link('lessons/coordinates/')}>Lesson 5</a> explains how.
 - [`solid_fill.frag`][frag] takes one uniform, the color, and returns it.
 - [`SolidColorContents::Render`][solid] fills in the color. The matrix is added right before the draw.
 - [`HostBuffer::EmplaceUniform`][emplace] copies uniforms into a large buffer shared across many draws, placing
@@ -547,4 +547,5 @@ You can now move and resize a shape with just a few numbers. Those numbers are s
 −1 to 1, with y pointing up. As a UI engineer, you want to say “16 pixels from the left”. On top of that, an offset
 and a scale can’t rotate a shape.
 
-In the next lesson, a single uniform solves both problems: a matrix.
+In the next lesson, <a href={link('lessons/coordinates/')}>Coordinates</a>, a single uniform solves both problems: a
+matrix.

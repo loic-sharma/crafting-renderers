@@ -1,3 +1,4 @@
+import { IDENTITY, multiply, pixelsToClip, type Matrix } from './matrix';
 import { coverBounds, type Bounds, type FillRule, type Point, type Triangle } from './path';
 import positionWgsl from './shaders/position.wgsl?raw';
 import solidWgsl from './shaders/solid.wgsl?raw';
@@ -21,6 +22,8 @@ export interface FillPipelines {
 export interface Fill {
   triangles: Triangle[];
   color: Color;
+  /** Where the triangles go, in logical units. By default they stay where they are. */
+  transform?: Matrix;
   /** A fill rule, or pipelines from `createFillPipelines`. */
   pipelines: FillRule | FillPipelines;
   /** Set to false to stop before the cover draw. */
@@ -29,7 +32,7 @@ export interface Fill {
 
 const SAMPLE_COUNT = 4;
 const DEPTH_STENCIL_FORMAT = 'depth24plus-stencil8';
-const UNIFORM_SIZE = 32;
+const UNIFORM_SIZE = 80;
 
 const POSITION_LAYOUT: GPUVertexBufferLayout = {
   arrayStride: 8,
@@ -57,6 +60,8 @@ interface DrawCall {
   count: number;
   /** One color for the whole draw. Unused when each corner has its own. */
   color: Color;
+  /** From the vertices' coordinates to logical units. */
+  transform: Matrix;
 }
 
 const premultiply = ([r, g, b, a]: Color): Color => [r * a, g * a, b * a, a];
@@ -181,28 +186,34 @@ export class Renderer {
    * `stencilView` is given, the final stencil buffer is drawn there as colors.
    */
   render(target: GPUTexture, size: number, fills: Fill[], stencilView?: GPUTexture): void {
-    const calls = fills.flatMap(({ triangles, color, pipelines, cover = true }): DrawCall[] => {
+    const calls = fills.flatMap((fill): DrawCall[] => {
+      const { triangles, color, transform = IDENTITY, pipelines, cover = true } = fill;
       if (triangles.length === 0) return [];
       const { stencil, cover: coverPipeline } =
         typeof pipelines === 'string' ? this.#fills[pipelines] : pipelines;
       const bounds = rectTriangles(coverBounds(triangles));
       return [
-        { pipeline: stencil, ...positionsOf(triangles), color },
-        ...(cover ? [{ pipeline: coverPipeline, ...positionsOf(bounds), color }] : []),
+        { pipeline: stencil, ...positionsOf(triangles), color, transform },
+        ...(cover ? [{ pipeline: coverPipeline, ...positionsOf(bounds), color, transform }] : []),
       ];
     });
     this.#submit(target, size, calls, stencilView);
   }
 
   /** Lesson 11's fill: paints every triangle directly. Only right for convex shapes. */
-  renderDirect(target: GPUTexture, size: number, fills: { triangles: Triangle[]; color: Color }[]) {
+  renderDirect(
+    target: GPUTexture,
+    size: number,
+    fills: Pick<Fill, 'triangles' | 'color' | 'transform'>[],
+  ): void {
     this.#submit(
       target,
       size,
-      fills.map(({ triangles, color }) => ({
+      fills.map(({ triangles, color, transform = IDENTITY }) => ({
         pipeline: this.#direct,
         ...positionsOf(triangles),
         color,
+        transform,
       })),
     );
   }
@@ -218,6 +229,7 @@ export class Renderer {
         vertices: corners.flatMap(({ x, y, color }) => [x, y, ...premultiply(color)]),
         count: corners.length,
         color: [0, 0, 0, 0],
+        transform: IDENTITY,
       },
     ]);
   }
@@ -288,8 +300,9 @@ export class Renderer {
 
     const stride = this.#uniformStride / Float32Array.BYTES_PER_ELEMENT;
     const uniforms = new Float32Array(Math.max(calls.length, 1) * stride);
-    calls.forEach(({ color }, i) => {
-      uniforms.set([...premultiply(color), size, size], i * stride);
+    const toClip = pixelsToClip(size, size);
+    calls.forEach(({ color, transform }, i) => {
+      uniforms.set([...multiply(toClip, transform), ...premultiply(color)], i * stride);
     });
     this.#uniforms = this.#grow(this.#uniforms, uniforms.byteLength, GPUBufferUsage.UNIFORM);
     this.#device.queue.writeBuffer(this.#uniforms, 0, uniforms);

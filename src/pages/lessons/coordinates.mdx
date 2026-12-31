@@ -1,0 +1,532 @@
+---
+layout: ../../layouts/Lesson.astro
+number: 5
+title: Coordinates
+description: Place shapes in logical pixels, then move, turn and stretch them, all with one matrix.
+---
+
+import Equation from '../../components/Equation.astro';
+import Matrix from '../../components/Matrix.astro';
+import ProgramSoFar from '../../components/ProgramSoFar.astro';
+import Exercise from '../../lessons/coordinates/Exercise.astro';
+import MatrixDemo from '../../lessons/coordinates/MatrixDemo.astro';
+import OrderDemo from '../../lessons/coordinates/OrderDemo.astro';
+import PerspectiveDemo from '../../lessons/coordinates/PerspectiveDemo.astro';
+import TurnFigure from '../../lessons/coordinates/TurnFigure.astro';
+import fallbackSoFar from '../../lessons/coordinates/fallback-so-far.png';
+import { PROGRAM_SO_FAR, SHADERS_SO_FAR } from '../../lessons/coordinates/program';
+import { link } from '../../link';
+
+export const uniforms = link('lessons/uniforms/');
+export const NAMES = [
+  ['xArrow.x', 'yArrow.x', '0', 'origin.x'],
+  ['xArrow.y', 'yArrow.y', '0', 'origin.y'],
+  ['0', '0', '1', '0'],
+  ['0', '0', '0', '1'],
+];
+export const RESULT = [
+  ['x * xArrow.x + y * yArrow.x + origin.x'],
+  ['x * xArrow.y + y * yArrow.y + origin.y'],
+  ['0'],
+  ['1'],
+];
+export const triangle = link('lessons/first-triangle/');
+
+In <a href={uniforms}>the last lesson</a>, you placed shapes with an offset and a scale. That leaves two problems:
+
+- **The numbers are in clip space.** An offset of 0.3 is 30% of half the canvas, so it’s a different distance on every
+  screen. On a wide canvas, a circle turns into an oval. And y points up. You’d rather say “20 pixels from the left and
+  50 from the top”.
+- **Nothing can turn.** An offset moves a shape and a scale stretches it, but neither can rotate it.
+
+We’ll solve both with a single uniform.
+
+## The idea: say where the arrows go
+
+A shape’s points are measured in **coordinates**: steps to the right (x) and steps down (y), starting from an
+**origin**, the point (0, 0). For example, the point (3, 1) is 3 steps to the right of the origin and 1 step down.
+
+Now imagine a grid of these steps on a sheet of rubber, with the shape drawn on it. Slide the sheet, turn it or
+stretch it, and the shape moves with it. To describe what you did, you don’t need to track every point of the shape.
+You only need three things:
+
+- where the origin ended up;
+- where a step to the right leads now, the **x arrow**;
+- where a step down leads now, the **y arrow**.
+
+Each of the three has an x and a y. That’s six numbers in all, and they are a **matrix**. A change that you can
+describe in this way is called a **transform**.
+
+Try the buttons first. Then drag the three dots, and watch the numbers:
+
+<MatrixDemo />
+
+The F’s own points never change. Each of its corners says “so many steps along x, so many along y”, and the matrix
+says where that is.
+
+## Reading the numbers
+
+The demo works out where one corner goes. The same calculation works for any point:
+
+```js
+newX = x * xArrow.x + y * yArrow.x + origin.x;
+newY = x * xArrow.y + y * yArrow.y + origin.y;
+```
+
+Start at the origin, take x steps along the x arrow, then y steps along the y arrow. The first line does this for the
+horizontal direction, and the second for the vertical one.
+
+This covers what you could do before. An offset is the origin. A scale makes the arrows longer or shorter. Turning is
+new: it needs an x arrow that points partly down as well as right, and an offset and a scale have no number for that.
+
+### Sixteen numbers
+
+A shader’s position has four numbers, so GPUs usually use a matrix with four rows and four columns. Our six numbers
+go into the same places every time:
+
+<Equation>
+  <Matrix rows={NAMES} arrows />
+</Equation>
+
+Each arrow is a **column**, and so is the origin. The third column is for z, the depth, and leaves it as it is.
+
+To apply the transform, you multiply the matrix by a position. Ours has a z of 0 and a w of 1:
+
+<Equation>
+  <div class="side">
+    <Matrix rows={NAMES} arrows />
+    ×
+    <Matrix rows={[['x'], ['y'], ['0'], ['1']]} />
+  </div>
+  <div class="side">
+    =
+    <Matrix rows={RESULT} />
+  </div>
+</Equation>
+
+The first column is multiplied by x, the second by y, the third by z and the fourth by w. Then the four are added
+up. The first two rows of the result are the same formula as before.
+
+This is also why the position’s w is 1. The fourth column is multiplied by w, so a w of 1 adds the origin as it is.
+With a w of 0, the origin would be left out of the sum.
+
+In code, a matrix is a plain list of 16 numbers. WGSL expects them in **column-major** order, one column after
+another:
+
+```js
+[
+  xArrow.x, xArrow.y, 0, 0,
+  yArrow.x, yArrow.y, 0, 0,
+  0, 0, 1, 0,
+  origin.x, origin.y, 0, 1,
+]
+```
+
+So each _line_ of code is one _column_ of the matrix, and the code looks tipped over. The list that you give to
+Flutter’s `canvas.transform` has the same order.
+
+<details>
+<summary>Couldn’t it be smaller?</summary>
+
+Six numbers would be enough in 2D, and some renderers send only those. There are two reasons for sixteen:
+
+- The vertex shader has to return a `vec4f`. A 4 × 4 matrix gives you one directly.
+- With the last number of each column, a matrix can also do perspective. See
+  [What is the last row for?](#what-is-the-last-row-for).
+
+A 3 × 3 matrix saves less than you’d think. In a uniform buffer, each column of a `mat3x3f` is padded to 16 bytes, like
+the `vec3f` in lesson 4. So it takes 48 bytes instead of 64.
+
+</details>
+
+## From pixels to clip space
+
+Let’s build the first matrix. It converts logical pixels, with (0, 0) at the top left and y pointing down, into clip
+space. (**Logical pixels** are the units that Flutter and CSS measure in. They don’t depend on how dense the
+screen’s real pixels are.) Say that the canvas is 200 logical pixels wide and high.
+
+We only have to answer the three questions:
+
+- **Where does the origin go?** To the top left corner, which is (−1, 1) in <a href={`${triangle}#clip-space`}>clip
+  space</a>.
+- **Where does a step of 1 pixel to the right lead?** The canvas is 2 wide in clip space, from −1 to 1. That’s 200
+  steps, so each one is 2 / 200 to the right.
+- **Where does a step of 1 pixel down lead?** Down by 2 / 200. In clip space y points up, so that’s −2 / 200.
+
+As code, for a canvas of any size:
+
+```js
+function pixelsToClip(width, height) {
+  return [
+    2 / width, 0, 0, 0,
+    0, -2 / height, 0, 0,
+    0, 0, 1, 0,
+    -1, 1, 0, 1,
+  ];
+}
+```
+
+Let’s check it with the point (200, 50), on the right edge and a quarter of the way down. We use the same formula as
+before: x steps along the x arrow, plus y steps along the y arrow, plus the origin.
+
+```js
+newX = 200 * (2 / 200) + 50 * 0 - 1; // 2 + 0 - 1 = 1
+newY = 200 * 0 + 50 * (-2 / 200) + 1; // 0 - 0.5 + 1 = 0.5
+```
+
+`newX` is 1, the right edge of clip space. `newY` is 0.5, a quarter of the way from the top.
+
+The width sets the length of the x arrow, and the height that of the y arrow. So even on a canvas that isn’t square, a
+pixel is as wide as it is high, and circles stay round.
+
+A matrix like this, which takes your coordinates to clip space, is called a **projection**.
+
+<details>
+<summary>What about the device pixel ratio?</summary>
+
+Look at what’s missing: how many real pixels the canvas has. We pass in 200 because we want to _measure_ the canvas in
+200 steps. If it has 600 real pixels, each logical pixel is 3 real ones wide, and everything is drawn at full
+resolution.
+
+The matrix doesn’t need to know, because clip space goes from −1 to 1 either way. You need the number of real pixels
+when you create the canvas, and later for effects that work on single pixels, such as smooth edges.
+
+</details>
+
+## Use it in the shader
+
+The struct from lesson 4 gets a matrix instead of an offset:
+
+```wgsl
+struct Draw {
+  transform: mat4x4f,
+  color: vec4f,
+}
+
+@group(0) @binding(0) var<uniform> draw: Draw;
+
+@vertex
+fn vertexMain(
+  @location(0) position: vec2f,
+) -> @builtin(position) vec4f {
+  return draw.transform * vec4f(position, 0.0, 1.0);
+}
+```
+
+`mat4x4f` is the type for four columns of four floats. `*` between a matrix and a vector does the multiplication from
+above. The matrix has to be on the left.
+
+In memory, a `mat4x4f` is four `vec4f`s, one after another: 64 bytes, starting at a multiple of 16. The color fits
+right behind it, so there’s no padding:
+
+```js
+const transform = pixelsToClip(200, 200);
+const uniforms = new Float32Array([
+  ...transform,
+  0.42, 0.27, 0.78, 1.0, // color
+]);
+```
+
+The three dots copy all 16 numbers into the list.
+
+## The program so far
+
+Now the vertex buffer can hold positions in pixels. This one has a rectangle, 100 wide and 50 high, made of two
+triangles. The rest is <a href={`${uniforms}#add-a-color`}>lesson 4’s program with a color</a>, and the marked lines
+are new:
+
+<ProgramSoFar
+  program={PROGRAM_SO_FAR}
+  shaders={SHADERS_SO_FAR}
+  fallback={fallbackSoFar}
+  alt="A purple rectangle in the top left corner of the canvas. It is half as wide as the canvas and a quarter as high."
+  caption="What this program draws. (0, 0) is the top left corner now, and 100 pixels is half the canvas."
+/>
+
+## Move and turn
+
+The rectangle’s points start at (0, 0), so it sits in the top left corner. To put it somewhere else, we need a second
+matrix. A few transforms are so common that every graphics library has functions for them.
+
+**Translate** means move. The arrows stay the same, and the origin goes to a new place:
+
+```js
+function translate(x, y) {
+  return [
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    x, y, 0, 1,
+  ];
+}
+```
+
+**Scale** stretches. The origin stays at (0, 0), and the arrows get longer or shorter:
+
+```js
+function scale(x, y) {
+  return [
+    x, 0, 0, 0,
+    0, y, 0, 0,
+    0, 0, 1, 0,
+    0, 0, 0, 1,
+  ];
+}
+```
+
+**Rotate** turns around the origin. For this one, we have to know where the tips of the arrows land. That’s what sine
+and cosine are for. When an arrow of length 1 turns, they tell you how far it still reaches along its old direction (the
+cosine), and how far to the side (the sine):
+
+<TurnFigure />
+
+Both arrows turn by the same angle, so both use the same two numbers. Copy them into the columns. The y arrow swings
+to the left, so its x is `-s`:
+
+```js
+function rotate(angle) {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return [
+    c, s, 0, 0,
+    -s, c, 0, 0,
+    0, 0, 1, 0,
+    0, 0, 0, 1,
+  ];
+}
+```
+
+The angle is in radians, where π is half a turn. So 30 degrees is `Math.PI / 6`. Because y points down, positive angles
+turn clockwise, as in Flutter.
+
+## Combine them
+
+We now have two matrices: one that places the rectangle, and one that converts pixels to clip space. The shader could
+apply them one after the other. But two transforms in a row are still just one transform: together, they send the
+origin and the two arrows somewhere, and that’s all a matrix describes. So we can work out a single matrix that does
+both. That’s called **multiplying** them:
+
+```js
+function multiply(a, b) {
+  const result = [];
+  for (let column = 0; column < 4; column++) {
+    for (let row = 0; row < 4; row++) {
+      let sum = 0;
+      for (let i = 0; i < 4; i++) {
+        sum += a[i * 4 + row] * b[column * 4 + i];
+      }
+      result.push(sum);
+    }
+  }
+  return result;
+}
+```
+
+It looks worse than it is. The columns of `b` say where the origin and the arrows go. The loops send each of those
+columns through `a`, just as the GPU does with a position. So the result does `b` first, and then `a`.
+
+Now we can place the rectangle in pixels, and convert to clip space last:
+
+```js
+const place = translate(20, 50);
+const transform = multiply(pixelsToClip(200, 200), place);
+```
+
+The shader stays the same. However many transforms you combine, it gets one matrix and does one multiplication for
+each corner. The program combines the matrices once per draw, on the CPU.
+
+## The order matters
+
+With numbers, 2 × 3 is 3 × 2. With matrices, the order changes the result, because a rotation always turns around (0,
+0). It makes a difference where the rectangle is at that moment.
+
+Choose an order and drag the slider. Then change the code: swap two lines, or add some of your own.
+
+<OrderDemo />
+
+- **translate, rotate** turns the rectangle while its corner is still at (0, 0). Then it moves into place.
+- **rotate, translate** moves it first. Now (0, 0) is far away, and the rectangle swings around it.
+- **Around the center** adds one more step. It first moves the rectangle so that its center is at (0, 0), then turns
+  it and moves it into place.
+
+You can read this code in two directions, and both are right:
+
+- **From the last line to the first**, you follow the rectangle, as the demo does.
+- **From the first line to the last**, you follow the grid. `translate` moves the origin. `rotate` then turns the
+  arrows around that new origin. What you draw next lands on that moved and turned grid.
+
+The second way is how you already read Flutter’s `Canvas`. `canvas.translate(100, 60)` and then `canvas.rotate(angle)`
+do what **translate, rotate** does in the demo, because each call multiplies the current matrix in the same way:
+`place = multiply(place, …)`.
+
+## What is the last row for?
+
+It decides w. We keep it at 0, 0, 0 and 1, so w is always 1, and the GPU’s division by w changes nothing.
+
+With other numbers, w can be different for each corner. Corners with a larger w are pulled closer together, so that side
+of the shape looks further away. That’s **perspective**:
+
+<PerspectiveDemo />
+
+In Flutter, `setEntry(3, 2, 0.001)` on a `Matrix4` sets a number in the last row too. That’s what makes a widget
+look 3D when you rotate it around the x or y axis.
+
+## Your turn
+
+This program has the rectangle, the functions and the matrix. But the shader doesn’t use the matrix yet, so the GPU
+reads the pixel positions as clip space, and the rectangle fills the whole top right quarter. Do the three `TODO`s in
+order, and look at the picture after each one:
+
+1. In the vertex shader, multiply the position by the matrix.
+2. Finish `pixelsToClip`. It only gets the size right so far.
+3. Turn the rectangle by 30 degrees around its center. It’s 100 pixels wide and 50 high.
+
+<Exercise />
+
+<details>
+<summary>Solution</summary>
+
+**1. The shader.**
+
+```wgsl
+return draw.transform * vec4f(position, 0.0, 1.0);
+```
+
+The rectangle is now smaller, and partly outside the canvas.
+
+**2. The origin and the y arrow.** The origin goes to (−1, 1), and the y arrow points down:
+
+```js
+function pixelsToClip(width, height) {
+  return [
+    2 / width, 0, 0, 0,
+    0, -2 / height, 0, 0,
+    0, 0, 1, 0,
+    -1, 1, 0, 1,
+  ];
+}
+```
+
+**3. Turn it.** The center is at (50, 25). Move it to (0, 0), turn, and move it back. The last line happens first:
+
+```js
+let place = translate(20, 50);
+place = multiply(place, translate(50, 25));
+place = multiply(place, rotate(Math.PI / 6));
+place = multiply(place, translate(-50, -25));
+```
+
+You can also combine the first two lines into `translate(70, 75)`.
+
+</details>
+
+Then go further. Start each one from your solution:
+
+1. Draw a smaller green rectangle on top of the purple one, 10 pixels from its left and top edges, that turns along
+   with it. Use the same vertex buffer, and make this one 30 wide and 30 high. As in lesson 4, it needs its own list,
+   buffer and bind group. Hint: its matrix starts from `place`.
+2. Change both 200s in `pixelsToClip(200, 200)` to 400. Guess what you’ll see before you run it.
+3. Tilt the rectangle so that its bottom edge looks further away. Hint: write a `const tilt` with a matrix that
+   changes nothing, then set the last number of its second column to 0.01. Multiply it in on the line right after
+   `rotate`, so that the tilt happens before the rotation.
+
+<details>
+<summary>Solutions</summary>
+
+**1. A rectangle inside another.** Add the `scale` function from the lesson. Then put this after the first bind group:
+
+```js
+let childPlace = multiply(place, translate(10, 10));
+childPlace = multiply(childPlace, scale(0.3, 0.6));
+
+const transform2 = multiply(pixelsToClip(200, 200), childPlace);
+const uniforms2 = new Float32Array([
+  ...transform2,
+  0.1, 0.6, 0.4, 1.0, // color
+]);
+const uniformBuffer2 = device.createBuffer({
+  size: uniforms2.byteLength,
+  usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+});
+device.queue.writeBuffer(uniformBuffer2, 0, uniforms2);
+
+const bindGroup2 = device.createBindGroup({
+  layout: pipeline.getBindGroupLayout(0),
+  entries: [
+    { binding: 0, resource: { buffer: uniformBuffer2 } },
+  ],
+});
+```
+
+Then draw it after the first one:
+
+```js
+pass.setBindGroup(0, bindGroup2);
+pass.draw(6);
+```
+
+Change `translate(20, 50)`, and both rectangles move. That’s how a widget moves along with its parent: the parent’s
+matrix comes first in the multiplication.
+
+**2. 400 pixels.** Everything is half as large, and half as far from the top left corner. The canvas is now 400 logical
+pixels wide, so 100 of them are only a quarter of it.
+
+**3. The tilt.** Only one number is different from a matrix that changes nothing:
+
+```js
+const tilt = [
+  1, 0, 0, 0,
+  0, 1, 0, 0.01,
+  0, 0, 1, 0,
+  0, 0, 0, 1,
+];
+let place = translate(20, 50);
+place = multiply(place, translate(50, 25));
+place = multiply(place, rotate(Math.PI / 6));
+place = multiply(place, tilt);
+place = multiply(place, translate(-50, -25));
+```
+
+When the tilt is applied, the center is at (0, 0), so y goes from −25 at the top to 25 at the bottom. w is 1 + 0.01 × y,
+which is 0.75 at the top and 1.25 at the bottom. Dividing by it makes the top edge longer and the bottom edge shorter.
+
+</details>
+
+## Where this lives in Impeller
+
+Impeller does the same, with one matrix for each draw:
+
+- [`solid_fill.vert`][vert] is your vertex shader. Its matrix is called `mvp`, for model, view, projection. The name
+  comes from 3D: the model matrix places an object, the view matrix places the camera, and the projection converts to
+  clip space.
+- [`Matrix::MakeOrthographic`][ortho] is `pixelsToClip`. _Orthographic_ means a projection without perspective. It
+  also sets z, for the depth buffer in lesson 14.
+- [`Matrix::MakeRotationZ`][rotation] is `rotate`. Impeller’s matrices are column-major too, so you’ll recognize the
+  numbers.
+- [`Canvas::Concat`][concat] is `place = multiply(place, …)`. `Translate`, `Scale` and `Rotate` all call it.
+  [`Canvas::Save`][save] puts a copy of the current matrix on a stack, and restoring goes back to the one before.
+- [`Entity::GetShaderTransform`][shader] is `multiply(pixelsToClip(200, 200), place)`. It also multiplies by a third
+  matrix, at the front, that sets the depth.
+
+One thing is different. Impeller’s projection uses the real pixels of the image it draws into, not logical ones. The
+device pixel ratio comes in earlier: the framework puts [a scale][ratio] around your whole app, at the root of the
+layer tree. So the matrix of each draw in Impeller already includes that scale.
+
+And `Transform.rotate` turns around the widget’s center because of [the same two moves][effective] that you just wrote:
+one before the rotation and one after it.
+
+[vert]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/shaders/solid_fill.vert#L7-L16
+[ortho]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/geometry/matrix.h#L664-L672
+[rotation]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/geometry/matrix.h#L223-L236
+[concat]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/display_list/canvas.cc#L515-L553
+[save]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/display_list/canvas.cc#L1796-L1811
+[shader]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/entity/entity.cc#L54-L60
+[ratio]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/packages/flutter/lib/src/rendering/view.dart#L65-L72
+[effective]: https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/packages/flutter/lib/src/rendering/proxy_box.dart#L2687-L2709
+
+## Next: textures
+
+You can now place a rectangle anywhere, at any angle. But it’s always filled with one color, or with a mix of its
+corners’ colors. A UI also needs photos and icons.
+
+In the next lesson, the fragment shader looks up its color in an image.

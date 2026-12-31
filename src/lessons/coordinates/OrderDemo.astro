@@ -1,0 +1,190 @@
+---
+import GpuFigure from '../../components/GpuFigure.astro';
+import fallback from './fallback-order.png';
+import { MARGIN, MAX_STEPS, NEW_STEPS, ORDERS, START_ANGLE } from './orders';
+import { SIZE } from './presets';
+
+const names = Object.keys(ORDERS);
+const all = SIZE + MARGIN;
+---
+
+<GpuFigure
+  name="order"
+  {fallback}
+  alt="A rectangle moved and turned in three ways. With translate then rotate, it turns around its own top left corner. With rotate then translate, it swings around the canvas’s top left corner and ends up lower and further left. With a second translate, it turns around its center."
+>
+  <div class="bar">
+    <fieldset class="segmented">
+      <legend>Order in the code</legend>
+      {
+        names.map((name, i) => (
+          <label>
+            <input type="radio" name="order" value={name} checked={i === 0} />
+            <span>{name}</span>
+          </label>
+        ))
+      }
+    </fieldset>
+    <label class="angle">
+      <span>Angle: <output data-angle>{START_ANGLE}°</output></span>
+      <input type="range" min="0" max="90" value={START_ANGLE} />
+    </label>
+  </div>
+  <div class="pair">
+    <div>
+      <h3>The canvas, and some space around it</h3>
+      <div class="stage">
+        <canvas aria-hidden="true"></canvas>
+        <svg viewBox={`${-MARGIN} ${-MARGIN} ${all} ${all}`} aria-hidden="true">
+          <path class="around" d={`M${-MARGIN} ${-MARGIN}H${SIZE}V0H0V${SIZE}H${-MARGIN}Z`}></path>
+          <g data-ghosts></g>
+          <circle r="2.5"></circle>
+          <text class="zero" x="-5" y="-9">(0, 0)</text>
+        </svg>
+      </div>
+    </div>
+    <div class="text">
+      <h3>The code</h3>
+      <ol class="code" data-code></ol>
+      <div class="add">
+        <span id="order-add">Add a line:</span>
+        {Object.keys(NEW_STEPS).map((kind) => (
+          <button type="button" data-add={kind} aria-describedby="order-add">
+            {kind}
+          </button>
+        ))}
+      </div>
+      <h3>What happens to the rectangle</h3>
+      <ol class="steps" data-steps aria-live="polite"></ol>
+    </div>
+  </div>
+  <Fragment slot="caption">
+    Change the numbers, move lines up and down, remove them or add more, up to {MAX_STEPS}. The dashed outlines show the rectangle at the start and after each step. The purple one is the
+    result. On a real canvas, you wouldn’t see the parts in the gray area.
+  </Fragment>
+</GpuFigure>
+
+<script>
+  import './order-demo';
+</script>
+
+<style>
+  .stage svg {
+    overflow: hidden;
+  }
+  /* Over the canvas, so it has to let the rectangle show through. */
+  .around {
+    fill: var(--ink);
+    fill-opacity: 0.1;
+  }
+  circle {
+    fill: var(--ink);
+  }
+  .stage :global(.ghost) {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+    stroke-opacity: 0.6;
+    vector-effect: non-scaling-stroke;
+  }
+  .stage :global(text) {
+    fill: var(--ink);
+    font: 9px system-ui, sans-serif;
+    /* Keeps the letters readable where an outline crosses them. */
+    paint-order: stroke;
+    stroke: var(--paper);
+    stroke-width: 4;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .stage text.zero {
+    font-size: 7px;
+    text-anchor: end;
+  }
+  .stage :global(text.last) {
+    fill: #fff;
+    stroke: none;
+    font-weight: 700;
+  }
+  .angle {
+    display: grid;
+    gap: 0.25rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .angle output {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .angle input {
+    width: 12rem;
+    height: 32px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .text {
+    min-width: 0;
+  }
+  ol {
+    margin: 0;
+  }
+  .code {
+    padding: 0.25rem 0.75rem;
+    border-radius: 6px;
+    background: var(--panel);
+    font: 0.8125rem/1.6 var(--mono);
+    list-style: none;
+  }
+  .code :global(li) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.5rem;
+    margin: 0;
+    padding: 0.3rem 0;
+  }
+  .code :global(li + li) {
+    border-top: 1px solid var(--line);
+  }
+  .code :global(input) {
+    width: 3.6rem;
+    padding: 0.2rem 0.3rem;
+    border: 1px solid var(--control-line);
+    border-radius: 4px;
+    background: var(--page);
+    color: var(--text);
+    font: inherit;
+  }
+  .code :global(.buttons) {
+    display: flex;
+    gap: 0.25rem;
+    margin-left: auto;
+  }
+  .code :global(button) {
+    min-width: 2rem;
+    padding: 0.2rem 0.4rem;
+  }
+  .add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.75rem 0 1.5rem;
+    font-size: 0.95rem;
+  }
+  .add button {
+    padding: 0.25rem 0.6rem;
+    font: 0.8125rem/1.6 var(--mono);
+  }
+  .steps {
+    padding-left: 1.5rem;
+  }
+  @media (max-width: 720px) {
+    /* Smaller text makes iOS zoom the page when a field gets focus. */
+    .code :global(input) {
+      font-size: 1rem;
+    }
+  }
+</style>

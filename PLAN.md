@@ -3,9 +3,10 @@
 A public, interactive course that teaches GPU graphics for UI renderers, using WebGPU only and
 Flutter's Impeller as the case study.
 
-**Status:** lessons 1, how a GPU draws, 2, first triangle, 3, vertex buffers, 4, uniforms, and 12,
-stencil-then-cover, are published at https://loic-sharma.github.io/crafting-renderers/. The course owner has
-approved lesson 12's format, and the other lessons should follow it. None of the others has been started.
+**Status:** lessons 1, how a GPU draws, 2, first triangle, 3, vertex buffers, 4, uniforms, 5,
+coordinates, and 12, stencil-then-cover, are published at
+https://loic-sharma.github.io/crafting-renderers/. The course owner has approved lesson 12's format, and
+the other lessons should follow it. None of the others has been started.
 
 ## Approved decisions
 
@@ -136,24 +137,24 @@ Linux and Android.
 
 ## Open items
 
-- **Next lesson:** don't start one until the course owner asks. Lesson 5 is the suggested next one. Lesson 4
-  ends on the flaw it fixes: positions are still in clip space, with y pointing up, and an offset and a scale
-  can't rotate. It promises that one uniform, a matrix, solves both. Lesson 4's exercise is still the reader's
-  own program, in `src/lessons/uniforms/program.ts`. The shared renderer didn't change, since it already had a
-  color for each draw, in one buffer. It has no transform yet, so lesson 5 can add one.
+- **Next lesson:** don't start one until the course owner asks. Lesson 6 is the suggested next one. Lesson 5
+  ends on the flaw it fixes: a rectangle has one color, or a mix of its corners' colors, but a UI also needs
+  images. Lesson 3 already said that interpolation will stretch an image over a shape. Lesson 5's exercise is
+  still the reader's own program, in `src/lessons/coordinates/program.ts`. The shared renderer now has a
+  transform for each draw, with its matrix functions in `src/renderer/matrix.ts`. It has no textures yet.
 - **Index buffers:** lesson 11 teaches them, because a fan's triangles share corners and Impeller's convex
   fills use them. They were too hard as a "go further" task in lesson 3, where a rectangle gains little.
 - **Browsers:** lesson 12 works well in Safari on iOS, says the course owner. Still open every lesson in Firefox,
   desktop Safari and on Android. In Safari, check that the cursor lines up
   with the letters in the exercise's editors, since the colored text is a separate copy behind them. In
-  lesson 1, check that the enlarged pixels are crisp squares, on iOS too. In lessons 2 to 4, check that a
+  lesson 1, check that the enlarged pixels are crisp squares, on iOS too. In lessons 2 to 5, check that a
   typing mistake in the program shows its line number. In lessons 3 and 4, check that the color pickers work.
 - **Security warnings:** `npm audit` reports 6 (2 high), all through Astro's dependencies. The only fix it
   offers is an older major version of Astro. The published site is static files, so these affect building
   it, not its readers. Check again when Astro updates.
 - **Branch rule:** pull requests with failing checks can still be merged, though they won't be published.
   A rule on `main` that requires `build` and `test` would stop that.
-- **Lesson 12's background notes:** they stand in for lessons 5–11. Replace them with links as those lessons
+- **Lesson 12's background notes:** they stand in for lessons 6–11. Replace them with links as those lessons
   are written.
 - **Public name:** undecided. Ask the course owner when it matters.
 

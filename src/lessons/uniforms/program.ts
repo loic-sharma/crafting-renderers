@@ -1,15 +1,14 @@
 import { added, old, type Lines } from '../../components/program-lines';
 import { SETUP } from '../first-triangle/program';
 
-const [DEVICE, CANVAS, MODULE] = SETUP as [string, string, string, string];
-const PURPLE = '0.42, 0.27, 0.78, 1.0';
-const GREEN = '0.1, 0.6, 0.4, 1.0';
+export const [DEVICE, CANVAS, MODULE] = SETUP as [string, string, string, string];
+export const PURPLE = '0.42, 0.27, 0.78, 1.0';
+export const GREEN = '0.1, 0.6, 0.4, 1.0';
 
-const VERTICES = `const vertices = new Float32Array([
+/** A list of corners, copied into a vertex buffer, and the layout that describes it. */
+export const verticesOf = (corners: string[]) => `const vertices = new Float32Array([
   // x, y
-  0.0, 0.4,
-  -0.4, -0.4,
-  0.4, -0.4,
+${corners.map((corner) => `  ${corner},`).join('\n')}
 ]);
 const vertexBuffer = device.createBuffer({
   size: vertices.byteLength,
@@ -23,19 +22,20 @@ const cornerLayout = {
     { shaderLocation: 0, offset: 0, format: "float32x2" },
   ],
 };`;
+const VERTICES = verticesOf(['0.0, 0.4', '-0.4, -0.4', '0.4, -0.4']);
 
-const PIPELINE = `const pipeline = device.createRenderPipeline({
+export const PIPELINE = `const pipeline = device.createRenderPipeline({
   layout: "auto",
   vertex: { module, buffers: [cornerLayout] },
   fragment: { module, targets: [{ format }] },
 });`;
 
-const list = (name: string, lines: string[]) => `const ${name} = new Float32Array([
+export const list = (name: string, lines: string[]) => `const ${name} = new Float32Array([
 ${lines.map((line) => `  ${line}`).join('\n')}
 ]);`;
 
 /** Copies the numbers in `values` into a uniform buffer, and connects it to the pipeline. */
-const uniform = (values: string, buffer: string, group: string) => `const ${buffer} = device.createBuffer({
+export const uniform = (values: string, buffer: string, group: string) => `const ${buffer} = device.createBuffer({
   size: ${values}.byteLength,
   usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
 });
@@ -48,7 +48,7 @@ const ${group} = device.createBindGroup({
   ],
 });`;
 
-const FRAME_START = `function drawFrame() {
+export const FRAME_START = `function drawFrame() {
   const encoder = device.createCommandEncoder();
   const pass = encoder.beginRenderPass({
     colorAttachments: [{
@@ -60,9 +60,9 @@ const FRAME_START = `function drawFrame() {
   });
   pass.setPipeline(pipeline);
   pass.setVertexBuffer(0, vertexBuffer);`;
-const SET_GROUP = '  pass.setBindGroup(0, bindGroup);';
+export const SET_GROUP = '  pass.setBindGroup(0, bindGroup);';
 const DRAW = '  pass.draw(3);';
-const FRAME_END = `  pass.end();
+export const FRAME_END = `  pass.end();
   device.queue.submit([encoder.finish()]);
 }
 

@@ -27,7 +27,7 @@ async function capture(name, columns, panels, borders = false) {
     await prepare?.();
     await page.waitForTimeout(500);
     const png = await page.locator(stage).screenshot({
-      style: '.drag-point, .cross, .pair :is(.hint, .colors, [data-count]) { visibility: hidden } .stage { border-color: transparent !important }',
+      style: '.drag-point, .cross, .pair :is(.hint, .colors, .presets, [data-count]) { visibility: hidden } .stage { border-color: transparent !important }',
     });
     cells.push(
       `<div><img src="data:image/png;base64,${png.toString('base64')}">${label ? `<p>${label}</p>` : ''}</div>`,
@@ -85,6 +85,22 @@ if (await open('uniforms')) {
   // The numbers are half of what this one shows.
   await capture('move', 1, [{ stage: '[data-figure="move"] .pair' }]);
   await capture('so-far', 1, [{ stage: '[data-figure="so-far"] .stage' }]);
+  await capture('exercise', 2, exercisePanels);
+}
+
+if (await open('coordinates')) {
+  // The numbers are half of what this one shows.
+  const rotate = () => figure('matrix').getByRole('button', { name: 'Rotate' }).click();
+  await capture('matrix', 1, [{ prepare: rotate, stage: '[data-figure="matrix"] .pair' }]);
+  await capture('so-far', 1, [{ stage: '[data-figure="so-far"] .stage' }]);
+  const choose = (order) => () => figure('order').getByRole('radio', { name: order }).click();
+  const stage = '[data-figure="order"] .stage';
+  await capture('order', 3, [
+    { label: 'translate, rotate', prepare: choose('translate, rotate'), stage },
+    { label: 'rotate, translate', prepare: choose('rotate, translate'), stage },
+    { label: 'Around the center', prepare: choose('Around the center'), stage },
+  ], true);
+  await capture('perspective', 1, [{ stage: '[data-figure="perspective"] .pair' }]);
   await capture('exercise', 2, exercisePanels);
 }
 

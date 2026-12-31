@@ -1,6 +1,6 @@
 struct Draw {
+  transform: mat4x4f, // From the shape's own coordinates to clip space.
   color: vec4f, // Not used here: every corner has its own.
-  size: vec2f,  // Drawing area, in logical units.
 }
 
 @group(0) @binding(0) var<uniform> draw: Draw;
@@ -15,8 +15,7 @@ fn vertexMain(
   @location(0) position: vec2f,
   @location(1) color: vec4f,
 ) -> Corner {
-  let clip = position / draw.size * 2.0 - 1.0;
-  return Corner(vec4f(clip.x, -clip.y, 0.0, 1.0), color);
+  return Corner(draw.transform * vec4f(position, 0.0, 1.0), color);
 }
 
 @fragment
