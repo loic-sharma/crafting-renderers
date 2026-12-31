@@ -58,7 +58,7 @@ The first line sits outside the functions, so every shader in this code can read
 
 - `var<uniform>` says the value comes from a uniform buffer.
 - `offset: vec2f` is its name and type: two floats, x and y.
-- `@group(0) @binding(0)` is its address. A **binding** is a numbered slot where a shader finds data, and a
+- `@group(0) @binding(0)` is its address. A **binding** is a numbered place where a shader finds data, and a
   **group** is a set of bindings. For now there’s just one of each, but later a group will also hold things like
   images.
 
@@ -117,8 +117,8 @@ const bindGroup = device.createBindGroup({
 });
 ```
 
-- `entries` says what goes in each slot. Here, binding 0 gets `uniformBuffer`.
-- `layout` describes which slots exist and what kind of data each one expects. The pipeline already knows this for
+- `entries` says what goes in each place. Here, binding 0 gets `uniformBuffer`.
+- `layout` describes which places exist and what kind of data each one expects. The pipeline already knows this for
   group 0, so we ask the pipeline for it.
 
 How does the pipeline know? That’s what `layout: "auto"` does: the setting you’ve been copying since lesson 2. It
@@ -305,7 +305,7 @@ A screen can hold hundreds of shapes, and creating a separate buffer for every o
 the uniforms for many draws into one large buffer. Each draw still gets its own bind group, pointing to its slice
 of that buffer.
 
-First, create the buffer and write each draw’s uniforms at its own offset:
+First, create the buffer and write each draw’s uniforms in its own place:
 
 ```js
 const bigBuffer = device.createBuffer({
@@ -368,7 +368,7 @@ const device = await adapter.requestDevice({
 });
 ```
 
-Otherwise, the device sticks to 256 bytes, even when the GPU supports less.
+Otherwise, the device sticks to 256 bytes, even when the GPU supports smaller steps.
 
 </details>
 
