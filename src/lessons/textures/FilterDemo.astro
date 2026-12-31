@@ -1,0 +1,148 @@
+---
+import GpuFigure from '../../components/GpuFigure.astro';
+import fallback from './fallback-filter.png';
+
+const places = ['Top left', 'Top right', 'Bottom left', 'Bottom right'];
+---
+
+<GpuFigure
+  name="filter"
+  {fallback}
+  alt="The heart, enlarged and blurry. Lines connect a point at its edge to the middles of the four texels around it. Beside it, the share of each of the four texels. The nearest one has the largest share."
+>
+  <div class="bar">
+    <fieldset class="segmented">
+      <legend>Filter</legend>
+      {
+        ['nearest', 'linear'].map((filter) => (
+          <label>
+            <input type="radio" name="filter" value={filter} checked={filter === 'linear'} />
+            <span>{filter}</span>
+          </label>
+        ))
+      }
+    </fieldset>
+  </div>
+  <div class="pair">
+    <div>
+      <h3>8 × 8 texels, enlarged</h3>
+      <div class="stage">
+        <canvas aria-hidden="true"></canvas>
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <g class="centers">
+            {
+              Array.from({ length: 64 }, (_, i) => (
+                <circle cx={(i % 8) * 25 + 12.5} cy={Math.floor(i / 8) * 25 + 12.5} r="1.1" />
+              ))
+            }
+          </g>
+          <path data-spokes class="halo"></path>
+          <path data-spokes class="outline"></path>
+        </svg>
+      </div>
+      <p class="hint" id="filter-hint">
+        Drag the point, or focus it and press the arrow keys. Hold Shift for bigger steps.
+      </p>
+    </div>
+    <div>
+      <h3>The color at the point</h3>
+      <table>
+        <tbody>
+          {
+            places.map((place) => (
+              <tr data-row>
+                <th scope="row">
+                  <i /> <span data-place>{place}</span>
+                </th>
+                <td>
+                  <span class="track">
+                    <span class="bar-fill" data-share-bar />
+                  </span>
+                </td>
+                <td data-share />
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+      <div class="result">
+        <span class="swatch" data-swatch></span>
+        <p class="status" data-mix role="status"></p>
+      </div>
+    </div>
+  </div>
+  <Fragment slot="caption">The small dots are the middles of the texels.</Fragment>
+</GpuFigure>
+
+<script>
+  import './filter-demo';
+</script>
+
+<style>
+  .centers {
+    fill: var(--ink);
+    fill-opacity: 0.55;
+  }
+  .halo {
+    fill: none;
+    stroke: var(--paper);
+    stroke-width: 5;
+    stroke-opacity: 0.75;
+    vector-effect: non-scaling-stroke;
+  }
+  table {
+    display: table;
+    width: 100%;
+  }
+  th {
+    width: 9.5rem;
+    font-weight: 400;
+  }
+  th,
+  td {
+    vertical-align: middle;
+  }
+  th i {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 0.35rem;
+    border: 1px solid var(--control-line);
+    border-radius: 3px;
+    vertical-align: -2px;
+  }
+  td:last-child {
+    width: 3.5rem;
+    padding-right: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .track {
+    display: block;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--panel);
+  }
+  .bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--accent);
+  }
+  .result {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin-top: 1rem;
+  }
+  .result .status {
+    margin: 0;
+  }
+  .swatch {
+    flex: none;
+    width: 3rem;
+    height: 3rem;
+    border: 1px solid var(--control-line);
+    border-radius: 6px;
+  }
+</style>

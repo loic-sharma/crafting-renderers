@@ -17,6 +17,10 @@ stay valid. No Impeller code was run.
   frame before last, since [two may be in flight](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/backend/vulkan/swapchain/khr/khr_swapchain_impl_vk.cc#L342-L357).
   On Metal it waits in [`nextDrawable`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/renderer/backend/metal/surface_mtl.mm#L38-L42) for a free
   image. Lesson 1 simplifies this; lesson 28 should explain it.
+- **`FilterQuality.high` is the same as `medium`.** [`ToSamplerDescriptor`](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/display_list/skia_conversions.cc#L24-L46)
+  gives both linear filtering with mipmaps. There is no bicubic filter for images.
+- **`drawImageRect` can bleed.** The dispatcher [drops the strict constraint](https://github.com/flutter/flutter/blob/df2f99c347cf048153998a8066f9884c18d8ab36/engine/src/flutter/impeller/display_list/dl_dispatcher.cc#L725-L741),
+  so linear filtering can read half a texel outside `src`. Nine-patch draws do use the strict shader.
 - **Opaque draw reordering is not wired up.** `DrawOrderResolver` is referenced only by its own tests.
   Teach it as a general technique.
 

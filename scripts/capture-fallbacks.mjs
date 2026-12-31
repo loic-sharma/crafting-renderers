@@ -104,6 +104,16 @@ if (await open('coordinates')) {
   await capture('exercise', 2, exercisePanels);
 }
 
+if (await open('textures')) {
+  // Both pictures, or the numbers beside one, are what these show.
+  const heart = () => figure('part').getByRole('button', { name: 'Only the heart' }).click();
+  await capture('part', 1, [{ prepare: heart, stage: '[data-figure="part"] .pair' }]);
+  await capture('so-far', 1, [{ stage: '[data-figure="so-far"] .stage' }]);
+  await capture('filter', 1, [{ stage: '[data-figure="filter"] .pair' }]);
+  await capture('shrink', 1, [{ stage: '[data-figure="shrink"] .three' }]);
+  await capture('exercise', 2, exercisePanels);
+}
+
 if (await open('stencil-then-cover')) {
   await capture('flaw', 2, [
     { stage: '[data-figure="flaw"] .stage >> nth=0' },
