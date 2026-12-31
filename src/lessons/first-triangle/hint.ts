@@ -5,10 +5,10 @@ export function hintFor(actual: Uint8ClampedArray, target: Uint8ClampedArray): s
   const [first] = colors;
   if (colors.size === 1 && first === '0,0,0,0') return 'Your code never drew into the canvas.';
   if (colors.size === 1 && first === '0,0,0,255') {
-    return 'The image is black, because the GPU never got your commands. Which call hands them over?';
+    return 'The image is black because the GPU never received your commands. Which call submits them?';
   }
   if (colors.size === 1) {
-    return 'The background is there, so the GPU ran your commands. But none of them drew a triangle that shows.';
+    return 'The background is there, so the GPU ran your commands, but no visible triangle was drawn.';
   }
   const wanted = new Set<string>();
   for (let i = 0; i < target.length; i += 4) wanted.add(target.slice(i, i + 4).join());
