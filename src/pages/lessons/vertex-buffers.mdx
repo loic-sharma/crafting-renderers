@@ -2,7 +2,7 @@
 layout: ../../layouts/Lesson.astro
 number: 3
 title: Vertex buffers
-description: Move points and colors out of the shader into GPU memory, and let the GPU mix them in between.
+description: Move points and colors out of the shader into GPU memory, and let the GPU mix the colors in between.
 ---
 
 import ProgramSoFar from '../../components/ProgramSoFar.astro';
@@ -35,7 +35,7 @@ one pipeline:
 
 <BufferDemo />
 
-You gave three colors, and the GPU mixed them into a gradient. We’ll see how in a moment.
+You gave three colors, and the GPU mixed them into a gradient. More on that later.
 
 First, let’s write the program. It has four parts: fill the buffer, describe it, read it in the shader, and
 use it in a draw.
