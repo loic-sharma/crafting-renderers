@@ -54,7 +54,7 @@ const STATES: { transform: Matrix; hint: string }[] = [
   },
   {
     transform: multiply(TO_CLIP, PLACE, translate(-50, -25), rotate(ANGLE), translate(50, 25)),
-    hint: 'The two moves around the rotation are the wrong way round. The last one is applied first.',
+    hint: 'The two moves around the rotation are in the wrong order. The last one is applied first.',
   },
 ];
 

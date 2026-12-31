@@ -282,7 +282,7 @@ test.describe('page', () => {
           '(-50, -25));\n\nconst',
           '(50, 25));\n\nconst',
         ),
-        'the wrong way round',
+        'in the wrong order',
       ],
       [PROGRAM.replace('Math.PI / 6', '30'), 'Compare your rectangle'],
       [PROGRAM.replace('translate(20, 50)', 'translate(900, 50)'), 'outside the canvas'],
