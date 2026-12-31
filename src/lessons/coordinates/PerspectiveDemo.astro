@@ -1,0 +1,80 @@
+---
+import GpuFigure from '../../components/GpuFigure.astro';
+import Matrix from '../../components/Matrix.astro';
+import fallback from './fallback-perspective.png';
+import { LIMIT, rowsOf, START } from './perspective';
+
+const sliders = [
+  { axis: 'x', label: 'First number', start: START.x },
+  { axis: 'y', label: 'Second number', start: START.y },
+];
+---
+
+<GpuFigure
+  name="perspective"
+  {fallback}
+  alt="A checkered square that looks tilted away at the bottom. w is 0.8 at its top corners and 1.2 at its bottom corners. Beside it, the matrix, whose last row is 0, 0.005, 0, 1."
+>
+  <div class="pair">
+    <div>
+      <h3>The canvas, with w at each corner</h3>
+      <div class="stage">
+        <canvas aria-hidden="true"></canvas>
+        <svg viewBox="0 0 200 200" aria-hidden="true"><g data-labels></g></svg>
+      </div>
+    </div>
+    <div>
+      <h3>The matrix</h3>
+      <Matrix rows={rowsOf(START.x, START.y)} lastRow />
+      <div class="sliders">
+        {
+          sliders.map(({ axis, label, start }) => (
+            <label>
+              <span>
+                {label} of the last row: <output data-value={axis} />
+              </span>
+              <input type="range" min={-LIMIT} max={LIMIT} value={start} data-axis={axis} />
+            </label>
+          ))
+        }
+      </div>
+      <button type="button" data-reset>Set both to 0</button>
+      <p class="status" data-status role="status"></p>
+    </div>
+  </div>
+  <Fragment slot="caption">
+    The square’s own corners never change. It’s flat, and only the division by w makes it look tilted.
+  </Fragment>
+</GpuFigure>
+
+<script>
+  import './perspective-demo';
+</script>
+
+<style>
+  .stage :global(text) {
+    fill: var(--ink);
+    font: 8px var(--mono);
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .sliders {
+    display: grid;
+    gap: 0.75rem;
+    margin: 1.25rem 0;
+    font-size: 0.95rem;
+  }
+  .sliders label {
+    display: grid;
+  }
+  .sliders output {
+    font-family: var(--mono);
+  }
+  .sliders input {
+    width: 100%;
+    max-width: 20rem;
+    height: 32px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+</style>

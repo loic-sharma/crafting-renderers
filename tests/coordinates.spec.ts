@@ -15,7 +15,7 @@ import {
 import * as matrix from '../src/renderer/matrix';
 
 const LESSON = 'lessons/coordinates/';
-const FIGURES = ['matrix', 'so-far', 'order', 'exercise'];
+const FIGURES = ['matrix', 'so-far', 'order', 'perspective', 'exercise'];
 const figure = (page: Page, name: string) => page.locator(`[data-figure="${name}"]`);
 
 async function openLesson(page: Page) {
@@ -212,14 +212,13 @@ test.describe('page', () => {
     const steps = demo.locator('[data-steps] li');
     const code = demo.locator('[data-code]');
     await expect(steps).toHaveCount(2);
-    await expect(steps.first()).toContainText('rotate(angle) turns it around its own');
+    await expect(steps.first()).toContainText('which is its own top left corner');
     await expect.poll(() => colorAt(page, 'order', 125, 97)).toEqual(PURPLE);
 
     await demo.getByRole('radio', { name: 'rotate, translate' }).click();
-    await expect(steps.first()).toContainText('translate(100, 60) moves');
-    await expect(code).toHaveText(
-      /^let place = rotate\(angle\);\nplace = multiply\(place, translate\(100, 60\)\);$/,
-    );
+    await expect(steps.first()).toHaveText('translate(100, 60) moves it 100 pixels right and 60 down.');
+    await expect(code.locator('li').first()).toContainText('let place = rotate(angle);');
+    await expect(steps.last()).toContainText('which is neither its corner nor its center');
     await expect.poll(() => colorAt(page, 'order', 81, 139)).toEqual(PURPLE);
 
     await demo.getByRole('radio', { name: 'Around the center' }).click();
@@ -230,6 +229,79 @@ test.describe('page', () => {
     await expect.poll(() => colorAt(page, 'order', 100, 97)).toEqual(PURPLE);
     expect(await colorAt(page, 'order', 100, 23)).toEqual(PURPLE);
     expect(await colorAt(page, 'order', 123, 60)).toEqual(WHITE);
+    await expect(steps.nth(1)).toContainText('which is its center');
+  });
+
+  test('the order demo’s code can be edited', async ({ page }) => {
+    const demo = figure(page, 'order');
+    const steps = demo.locator('[data-steps] li');
+    const lines = demo.locator('[data-code] li');
+    const button = (name: string) => demo.getByRole('button', { name, exact: true });
+    const chosen = demo.getByRole('radio', { checked: true });
+
+    // Swapping the two lines by keyboard gives the second order, and keeps the focus on the line.
+    await button('Move line 2 up').focus();
+    await page.keyboard.press('Enter');
+    await expect(steps.first()).toContainText('translate(100, 60)');
+    await expect(chosen).toHaveAccessibleName('rotate, translate');
+    await expect(button('Move line 1 down')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(chosen).toHaveAccessibleName('translate, rotate');
+    await expect(button('Move line 1 up')).toBeDisabled();
+
+    // Another number, which none of the three orders has.
+    await demo.getByLabel('Line 1, translate x').fill('20');
+    await expect(chosen).toHaveCount(0);
+    await demo.getByRole('slider').fill('0');
+    await expect.poll(() => colorAt(page, 'order', 25, 65)).toEqual(PURPLE);
+    expect(await colorAt(page, 'order', 103, 65)).toEqual(WHITE);
+    await demo.getByLabel('Line 1, translate x').fill('');
+    await expect(steps.last()).toHaveText('translate(0, 60) moves it 60 pixels down.');
+
+    // The new line is last, so it is applied first: 80 pixels wide become 120.
+    await button('scale').click();
+    await expect(steps.first()).toContainText('scale(1.5, 1) stretches it away from (0, 0)');
+    await expect.poll(() => colorAt(page, 'order', 115, 65)).toEqual(PURPLE);
+
+    for (let i = 0; i < 3; i++) await button('translate').click();
+    await expect(lines).toHaveCount(6);
+    await expect(button('rotate')).toBeDisabled();
+    for (let i = 0; i < 5; i++) await button('Remove line 1').click();
+    await expect(lines).toHaveCount(1);
+    await expect(button('Remove line 1')).toBeDisabled();
+    await expect(button('rotate')).toBeEnabled();
+
+    // The three orders still have their own numbers.
+    await demo.getByRole('radio', { name: 'translate, rotate' }).click();
+    await expect(steps.last()).toContainText('translate(100, 60)');
+  });
+
+  test('the perspective demo divides by the w that it shows', async ({ page }) => {
+    const demo = figure(page, 'perspective');
+    const labels = demo.locator('[data-labels] text');
+    const [first, second] = [demo.getByRole('slider').first(), demo.getByRole('slider').last()];
+    const painted = async (x: number, y: number) =>
+      (await colorAt(page, 'perspective', x, y)).join() !== WHITE.join();
+    await expect(labels).toHaveText(['0.80', '0.80', '1.20', '1.20']);
+    await expect(demo.locator('[data-entry]')).toHaveText(
+      [...'100001000010', '0', '0.005', '0', '1'],
+    );
+    // The top edge is 40 / 0.8 = 50 from the center, and the bottom edge 40 / 1.2 = 33.
+    await expect.poll(() => painted(100, 52)).toBe(true);
+    expect(await painted(100, 48)).toBe(false);
+    expect(await painted(100, 131)).toBe(true);
+    expect(await painted(100, 136)).toBe(false);
+    expect(await painted(148, 52)).toBe(true);
+    expect(await painted(136, 131)).toBe(false);
+
+    await first.fill('-7');
+    await second.fill('0');
+    await expect(labels).toHaveText(['1.28', '0.72', '0.72', '1.28']);
+    await demo.getByRole('button', { name: 'Set both to 0' }).click();
+    await expect(labels).toHaveText(['1.00', '1.00', '1.00', '1.00']);
+    await expect(demo.locator('[data-status]')).toContainText('changes nothing');
+    await expect.poll(() => painted(138, 138)).toBe(true);
+    expect(await painted(142, 100)).toBe(false);
   });
 
   test('the program so far is shown, and draws at the top left', async ({ page }) => {

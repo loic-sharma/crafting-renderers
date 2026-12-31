@@ -1,0 +1,77 @@
+---
+// A matrix or a vector as math books write it, in MathML.
+interface Props {
+  rows: string[][];
+  /** Colors the first two columns like the arrows in lesson 5's demo. */
+  arrows?: boolean;
+  /** Shows the last row as the one to look at. */
+  lastRow?: boolean;
+}
+const { rows, arrows = false, lastRow = false } = Astro.props;
+
+// Astro takes braces inside <math> for text, so this is put together here.
+const body = rows
+  .map((cells) => {
+    const entries = cells.map((cell) => `<mtd><mtext data-entry>${cell}</mtext></mtd>`);
+    return `<mtr>${entries.join('')}</mtr>`;
+  })
+  .join('');
+---
+
+<span class:list={['matrix', { arrows, 'last-row': lastRow }]}>
+  <math set:html={`<mtable>${body}</mtable>`} />
+</span>
+
+<style>
+  .matrix {
+    position: relative;
+    display: inline-block;
+    padding: 0.1rem 0.35rem;
+  }
+  /* The brackets. A browser can only stretch real ones if the reader has a math font. */
+  .matrix::before,
+  .matrix::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0.4rem;
+    border: 1.5px solid currentColor;
+  }
+  .matrix::before {
+    left: 0;
+    border-right: 0;
+  }
+  .matrix::after {
+    right: 0;
+    border-left: 0;
+  }
+  .matrix math {
+    display: block math;
+  }
+  .matrix :global(mtext) {
+    font: 0.875rem/1.5 var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .matrix :global(mtd) {
+    padding: 0.2rem 0.45rem;
+  }
+  .arrows :global(mtd:nth-child(1)) {
+    color: light-dark(#0b62c4, #7db4ff);
+  }
+  .arrows :global(mtd:nth-child(2)) {
+    color: light-dark(#b34400, #ff9d5c);
+  }
+  .last-row :global(mtr:last-child mtd) {
+    background: var(--panel);
+    font-weight: 700;
+  }
+  @media (max-width: 720px) {
+    .matrix :global(mtext) {
+      font-size: 0.75rem;
+    }
+    .matrix :global(mtd) {
+      padding-inline: 0.3rem;
+    }
+  }
+</style>

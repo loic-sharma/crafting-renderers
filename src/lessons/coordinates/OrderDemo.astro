@@ -1,11 +1,10 @@
 ---
 import GpuFigure from '../../components/GpuFigure.astro';
 import fallback from './fallback-order.png';
-import { codeOf, MARGIN, ORDERS, START_ANGLE } from './orders';
+import { MARGIN, MAX_STEPS, NEW_STEPS, ORDERS, START_ANGLE } from './orders';
 import { SIZE } from './presets';
 
 const names = Object.keys(ORDERS);
-const first = ORDERS[names[0]!]!;
 const all = SIZE + MARGIN;
 ---
 
@@ -46,21 +45,21 @@ const all = SIZE + MARGIN;
     </div>
     <div class="text">
       <h3>The code</h3>
-      <pre role="group" aria-label="The code" tabindex="0"><code data-code>{codeOf(first)}</code></pre>
+      <ol class="code" data-code></ol>
+      <div class="add">
+        <span id="order-add">Add a line:</span>
+        {Object.keys(NEW_STEPS).map((kind) => (
+          <button type="button" data-add={kind} aria-describedby="order-add">
+            {kind}
+          </button>
+        ))}
+      </div>
       <h3>What happens to the rectangle</h3>
-      <ol data-steps aria-live="polite">
-        {
-          first.toReversed().map(({ code, effect }) => (
-            <li>
-              <code>{code}</code> {effect}
-            </li>
-          ))
-        }
-      </ol>
+      <ol class="steps" data-steps aria-live="polite"></ol>
     </div>
   </div>
   <Fragment slot="caption">
-    The dashed outlines show the rectangle at the start and after each step. The purple one is the
+    Change the numbers, move lines up and down, remove them or add more, up to {MAX_STEPS}. The dashed outlines show the rectangle at the start and after each step. The purple one is the
     result. On a real canvas, you wouldn’t see the parts in the gray area.
   </Fragment>
 </GpuFigure>
@@ -127,24 +126,65 @@ const all = SIZE + MARGIN;
   .text {
     min-width: 0;
   }
-  pre {
-    overflow-x: auto;
-    /* Room for the longest one, so that the page doesn't jump. */
-    min-height: 5.9rem;
-    margin: 0 0 1.5rem;
-    padding: 0.75rem;
+  ol {
+    margin: 0;
+  }
+  .code {
+    padding: 0.25rem 0.75rem;
     border-radius: 6px;
     background: var(--panel);
     font: 0.8125rem/1.6 var(--mono);
+    list-style: none;
   }
-  pre code {
-    padding: 0;
-    background: none;
+  .code :global(li) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.5rem;
+    margin: 0;
+    padding: 0.3rem 0;
+  }
+  .code :global(li + li) {
+    border-top: 1px solid var(--line);
+  }
+  .code :global(input) {
+    width: 3.6rem;
+    padding: 0.2rem 0.3rem;
+    border: 1px solid var(--control-line);
+    border-radius: 4px;
+    background: var(--page);
+    color: var(--text);
     font: inherit;
   }
-  ol {
-    min-height: 10rem;
-    margin: 0;
+  .code :global(.buttons) {
+    display: flex;
+    gap: 0.25rem;
+    margin-left: auto;
+  }
+  .code :global(button) {
+    min-width: 2rem;
+    padding: 0.2rem 0.4rem;
+  }
+  .add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.75rem 0 1.5rem;
+    font-size: 0.95rem;
+  }
+  .add button {
+    padding: 0.25rem 0.6rem;
+    font: 0.8125rem/1.6 var(--mono);
+  }
+  .steps {
     padding-left: 1.5rem;
+  }
+  @media (max-width: 720px) {
+    /* Smaller text makes iOS zoom the page when a field gets focus. */
+    .code :global(input) {
+      font-size: 1rem;
+    }
   }
 </style>

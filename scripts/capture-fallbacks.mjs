@@ -100,6 +100,7 @@ if (await open('coordinates')) {
     { label: 'rotate, translate', prepare: choose('rotate, translate'), stage },
     { label: 'Around the center', prepare: choose('Around the center'), stage },
   ], true);
+  await capture('perspective', 1, [{ stage: '[data-figure="perspective"] .pair' }]);
   await capture('exercise', 2, exercisePanels);
 }
 
